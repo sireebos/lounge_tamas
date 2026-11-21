@@ -1,6 +1,15 @@
 # Tamas Lounge — Restaurant & Bar POS Manager
 
-Point-of-sale, inventory management, waiter tracking, and reporting suite for **Tamas Lounge**. This repository contains both the **Windows Desktop Application** (WPF / .NET 8) and the **Web POS** (React + Node.js).
+Windows Desktop point-of-sale, inventory management, waiter tracking, and reporting application for **Tamas Lounge** (WPF / .NET 8, v2.3.2).
+
+---
+
+## Features
+- **POS & Order Management** with payment settlement and thermal receipt printing
+- **Inventory & Daily Stock** tracking, stock adjustments, and inventory reconciliation
+- **Waiter & Operator Management** with role-based login (`BCrypt` password hashing)
+- **Reports & Analytics** including waiter reports, date-range exports, and Report Center
+- **SQLite Storage** (`Entity Framework Core`) with automatic database recovery and `Serilog` logging
 
 ---
 
@@ -13,83 +22,63 @@ Point-of-sale, inventory management, waiter tracking, and reporting suite for **
 ├── Resources/                # Branding assets & product images
 ├── Services/                 # Business logic, sync, printing, recovery & update services
 ├── Views/                    # WPF UI views & dialogs (Dashboard, Orders, Inventory, Reports, Daily Stock)
-├── web_pos/                  # Web POS application
-│   ├── client/               # React 19 + Vite + Tailwind CSS 4 frontend
-│   └── server/               # Express + PostgreSQL / PGlite backend API
 ├── RestaurantManager.csproj  # .NET 8 WPF project (v2.3.2)
 ├── default_restaurant.db     # Default initial SQLite database
-├── installer.iss             # Inno Setup installer script
+├── installer.iss             # Inno Setup 6 installer script
 └── catalog.html              # Product catalog reference
 ```
 
 ---
 
-## 1. Windows Desktop App (WPF / .NET 8)
-
-### Features
-- **POS & Order Management** with payment settlement and thermal receipt printing
-- **Inventory & Daily Stock** tracking, stock adjustments, and inventory reconciliation
-- **Waiter & Operator Management** with role-based login (`BCrypt` password hashing)
-- **Reports & Analytics** including waiter reports, date-range exports, and Report Center
-- **SQLite Storage** (`Entity Framework Core`) with automatic database recovery and `Serilog` logging
-
-### Prerequisites
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows)
-
-### Run & Build
-```powershell
-# Restore dependencies and run
-dotnet run
-
-# Build Release binary
-dotnet build -c Release
-
-# Publish self-contained Windows executable
-dotnet publish -c Release -r win-x64 --self-contained true
-```
-
-To package the Windows installer, compile `installer.iss` with [Inno Setup](https://jrsoftware.org/isinfo.php).
+## Prerequisites
+- **Windows 10 / 11** (64-bit)
+- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) *(only required to build the setup installer `.exe`)*
 
 ---
 
-## 2. Web POS (`web_pos/`)
+## Running in Development
 
-### Tech Stack
-- **Frontend:** React 19, Vite 6, Tailwind CSS 4, Lucide Icons
-- **Backend:** Node.js, Express 4, JWT Auth, PostgreSQL (`pg`) with zero-config embedded fallback (`@electric-sql/pglite`)
-
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+ recommended)
-
-### Setup & Run
 ```powershell
-cd web_pos
-
-# Install all dependencies (root, server, and client)
-npm run install:all
-
-# Copy environment template and configure as needed
-copy .env.example .env
-
-# Run both API server (port 4000) and Vite dev client concurrently
-npm run dev
+dotnet restore
+dotnet run
 ```
 
-### Environment Variables (`web_pos/.env`)
-| Variable | Description | Default |
-| --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string (leave blank to use built-in embedded PGlite) | *(empty)* |
-| `PORT` | Backend API port | `4000` |
-| `JWT_SECRET` | Secret key for signing authentication tokens | *(set in `.env`)* |
+---
 
-### Production Build
+## Building the `.exe`
+
+### 1. Build the Application Executable (`publish\TamasLounge.exe`)
+
+Publish a self-contained 64-bit Windows build into the `publish/` folder (required by `installer.iss`):
+
 ```powershell
-cd web_pos
-npm run build
-npm start
+dotnet publish RestaurantManager.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
+
+After this completes, the runnable application is located at:
+- `publish\TamasLounge.exe`
+
+*(Optional: for a single-file executable without an installer, add `-p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.)*
+
+### 2. Build the Windows Setup Installer (`dist\TamasLounge_Setup_v2.3.2.exe`)
+
+Once `publish/` has been generated in Step 1, compile `installer.iss` with **Inno Setup 6**:
+
+- **Option A — Command Line:**
+  ```powershell
+  & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+  ```
+- **Option B — Inno Setup GUI:**
+  1. Open `installer.iss` in **Inno Setup Compiler**.
+  2. Click **Build → Compile** (or press `Ctrl + F9`).
+
+The compiled installer will be created at:
+- `dist\TamasLounge_Setup_v2.3.2.exe`
+
+> **Updating the Version:** Update `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `RestaurantManager.csproj`, and update `AppVersion` / `OutputBaseFilename` in `installer.iss` before rebuilding.
 
 ---
 
 ## Notes
-- Compiled installers (`*.exe`), build outputs (`bin/`, `obj/`, `dist/`, `publish/`), `node_modules/`, `.env`, and runtime `restaurant.db` files are excluded via `.gitignore`.
+- Compiled `.exe` files, build outputs (`bin/`, `obj/`, `dist/`, `publish/`), and local runtime database files (`restaurant.db`) are excluded via `.gitignore`.

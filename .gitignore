@@ -20,7 +20,8 @@ restaurant.db
 restaurant.db-shm
 restaurant.db-wal
 
-# Node / Web POS
+# Web POS (excluded from desktop backup)
+web_pos/
 node_modules/
 .env
 .env.local
