@@ -1,0 +1,406 @@
+<Window x:Class="RestaurantManager.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tamas Lounge - Point of Sale Platform" Height="640" Width="1020"
+        WindowStartupLocation="CenterScreen"
+        Background="Transparent"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+
+    <Window.Resources>
+        <!-- Modern Underline TextBox Style (Sample Design) -->
+        <Style x:Key="UnderlineTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="0,6"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1.5"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+            <Setter Property="CaretBrush" Value="#ff5722"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0" PanningMode="Both" Padding="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#ffccbc"/>
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#ff5722"/>
+                                <Setter TargetName="border" Property="BorderThickness" Value="0,0,0,2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Underline PasswordBox Style -->
+        <Style x:Key="UnderlinePasswordBox" TargetType="PasswordBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="0,6"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1.5"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+            <Setter Property="CaretBrush" Value="#ff5722"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0" PanningMode="Both" Padding="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#ffccbc"/>
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#ff5722"/>
+                                <Setter TargetName="border" Property="BorderThickness" Value="0,0,0,2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Vibrant Blue Action Button -->
+        <Style x:Key="SampleBlueButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="btnBorder" CornerRadius="12" Background="#ff5722" SnapsToDevicePixels="True">
+                            <Border.Effect>
+                                <DropShadowEffect ShadowDepth="2" BlurRadius="10" Color="#ff5722" Opacity="0.3"/>
+                            </Border.Effect>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#f4511e"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#e64a19"/>
+                                <Setter TargetName="btnBorder" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.98" ScaleY="0.98"/>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="btnBorder" Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="btnBorder" Property="Opacity" Value="0.6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Minimalist Close button -->
+        <Style x:Key="SampleCloseBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#94a3b8"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="closeBorder" Background="{TemplateBinding Background}" 
+                                CornerRadius="16" SnapsToDevicePixels="True">
+                            <TextBlock Text="✕" FontSize="{TemplateBinding FontSize}" 
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="closeBorder" Property="Background" Value="#fee2e2"/>
+                                <Setter Property="Foreground" Value="#ef4444"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Demo account button style -->
+        <Style x:Key="DemoAccountBtn" TargetType="Button">
+            <Setter Property="Background" Value="#f8fafc"/>
+            <Setter Property="Foreground" Value="#334155"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#e2e8f0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="demoBorder" Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" 
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="demoBorder" Property="Background" Value="#eff6ff"/>
+                                <Setter TargetName="demoBorder" Property="BorderBrush" Value="#ffccbc"/>
+                                <Setter Property="Foreground" Value="#ff5722"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fade-in storyboard -->
+        <Storyboard x:Key="FadeInStoryboard">
+            <DoubleAnimation Storyboard.TargetName="MainCard" Storyboard.TargetProperty="Opacity"
+                             From="0" To="1" Duration="0:0:0.4">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+    </Window.Resources>
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="Window.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource FadeInStoryboard}"/>
+        </EventTrigger>
+    </Window.Triggers>
+
+    <!-- Outer Soft Warm Ivory Ambient Background (Option A: POS-Unified Coral & Warm Ivory) -->
+    <Grid Background="Transparent">
+        <Border CornerRadius="24" Margin="20">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#faf5f0" Offset="0"/>
+                    <GradientStop Color="#f5ede7" Offset="0.5"/>
+                    <GradientStop Color="#f0e9e2" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <!-- Centered Floating Login Card -->
+        <Border x:Name="MainCard" Width="920" Height="530" CornerRadius="20" Opacity="0"
+                Background="#ffffff" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="45" ShadowDepth="6" Color="#d97757" Opacity="0.18"/>
+            </Border.Effect>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="430"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- ==================== LEFT PANEL - Vibrant Terracotta / Coral Hero ==================== -->
+                <Border x:Name="LeftPanel" Grid.Column="0" CornerRadius="20,0,0,20" ClipToBounds="True">
+                    <Grid>
+                        <!-- Background Staging / Hero Photo (Configurable from Admin Settings) -->
+                        <Image x:Name="LeftHeroImage" Source="/Resources/lounge_hero.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+
+                        <!-- Balanced Terracotta Brand Color Overlay (preserves coral branding & text legibility while letting the photo shine through) -->
+                        <Border x:Name="LeftHeroOverlay">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop x:Name="LeftGradStop1" Color="#85ff5722" Offset="0"/>
+                                    <GradientStop x:Name="LeftGradStop2" Color="#b8bf360c" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+
+                        <!-- Left Panel Brand Content -->
+                        <StackPanel VerticalAlignment="Center" Margin="44,0,48,0">
+                            <!-- WELCOME TO tracking label -->
+                            <TextBlock Text="WELCOME TO" FontSize="11.5" FontWeight="Bold" 
+                                       Foreground="#ffe4dc" Margin="0,0,0,24">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1.5" Color="#000000" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+
+                            <!-- Centered Clean Logo Box (Crisp white badge matching sample icon style) -->
+                            <Border Width="84" Height="84" CornerRadius="22" Margin="0,0,0,20"
+                                    HorizontalAlignment="Left" Background="#ffffff" BorderThickness="0">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Color="#000000" Opacity="0.14"/>
+                                </Border.Effect>
+                                <Grid>
+                                    <Image x:Name="LogoImage" Source="/Resources/logo.png" Stretch="Uniform" Margin="11" 
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock x:Name="LogoText" Text="👑" FontSize="36" 
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Brand Titles -->
+                            <TextBlock x:Name="BrandLine1" Text="Tamas Lounge" FontSize="26" FontWeight="Bold" 
+                                       Foreground="White" Margin="0,0,0,4">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="6" ShadowDepth="2" Color="#000000" Opacity="0.85"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                            <TextBlock x:Name="BrandLine2" Text="" Visibility="Collapsed"/>
+
+                            <TextBlock x:Name="TaglineText" Text="Single Operator • Roaming Waiters POS" 
+                                       FontSize="11.5" FontWeight="SemiBold" Foreground="#ffd0c2" Margin="0,0,0,14">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1.5" Color="#000000" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+
+                            <!-- Description -->
+                            <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" FontSize="11" Foreground="#ffffff" 
+                                       LineHeight="17" MaxWidth="320"
+                                       Text="Experience luxury hospitality, fine dining, and seamless service. Manage orders, inventory, and staff with speed and precision.">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="5" ShadowDepth="1.5" Color="#000000" Opacity="0.85"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+
+                            <!-- Copyright -->
+                            <TextBlock x:Name="CopyrightText" Text="© 2026 Tamas Lounge" FontSize="10" 
+                                       Foreground="#ffffff" Opacity="0.85" Margin="0,28,0,0">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Color="#000000" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ==================== ORGANIC SCALLOPED / CLOUD DIVIDER ==================== -->
+                <!-- Layered curved cloud scallop border between left coral and right white panels -->
+                <Canvas Grid.Column="0" HorizontalAlignment="Right" Width="40" Margin="0,0,-24,0" IsHitTestVisible="False">
+                    <!-- Layer 1: Soft Translucent Coral Shadow -->
+                    <Path Fill="#ffab91" Opacity="0.4" Canvas.Left="-4"
+                          Data="M 0,0 
+                                C 16,25 16,55 0,80 
+                                C 24,115 24,155 0,190 
+                                C 32,230 32,280 0,320 
+                                C 26,355 26,395 0,430 
+                                C 18,460 18,495 0,530 
+                                L 30,530 L 30,0 Z"/>
+
+                    <!-- Layer 2: Middle Soft Warm Ivory Accent -->
+                    <Path Fill="#fff1ed" Opacity="0.75" Canvas.Left="-1"
+                          Data="M 0,0 
+                                C 14,25 14,55 0,80 
+                                C 20,115 20,155 0,190 
+                                C 28,230 28,280 0,320 
+                                C 22,355 22,395 0,430 
+                                C 14,460 14,495 0,530 
+                                L 30,530 L 30,0 Z"/>
+
+                    <!-- Layer 3: Crisp White Cloud Foreground (Seamlessly merges into Right Panel) -->
+                    <Path Fill="#ffffff" Canvas.Left="2"
+                          Data="M 0,0 
+                                C 12,25 12,55 0,80 
+                                C 18,115 18,155 0,190 
+                                C 25,230 25,280 0,320 
+                                C 19,355 19,395 0,430 
+                                C 12,460 12,495 0,530 
+                                L 30,530 L 30,0 Z"/>
+                </Canvas>
+
+                <!-- ==================== RIGHT PANEL - Crisp White Login Form ==================== -->
+                <Border x:Name="RightPanel" Grid.Column="1" CornerRadius="0,20,20,0" Background="#ffffff">
+                    <Grid>
+                        <!-- Close Button -->
+                        <Button Style="{StaticResource SampleCloseBtn}" Click="CloseBtn_Click"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0"/>
+
+                        <!-- Center Form Content -->
+                        <StackPanel VerticalAlignment="Center" Margin="52,24,52,24">
+
+                            <!-- Header: SIGN IN TO YOUR ACCOUNT -->
+                            <TextBlock x:Name="WelcomeTitleText" Text="SIGN IN TO YOUR ACCOUNT" 
+                                       FontSize="16" FontWeight="Bold" Foreground="#18181b" 
+                                       Margin="0,0,0,4"/>
+                            <TextBlock x:Name="WelcomeSubtitleText" Text="Enter your credentials to access the POS terminal" 
+                                       FontSize="11" Foreground="#71717a" Margin="0,0,0,26"/>
+
+                            <!-- Username / Email Field (Underline style) -->
+                            <TextBlock x:Name="EmailLabelText" Text="USERNAME OR EMAIL" FontSize="10.5" FontWeight="Bold" 
+                                       Foreground="#64748b" Margin="0,0,0,4"/>
+                            <TextBox x:Name="EmailBox" Style="{StaticResource UnderlineTextBox}" Margin="0,0,0,18"/>
+
+                            <!-- Password Field (Underline style) -->
+                            <TextBlock x:Name="PasswordLabelText" Text="PASSWORD" FontSize="10.5" FontWeight="Bold" 
+                                       Foreground="#64748b" Margin="0,0,0,4"/>
+                            <PasswordBox x:Name="PasswordBox" Style="{StaticResource UnderlinePasswordBox}" Margin="0,0,0,6"/>
+
+                            <!-- Forgot Password Link -->
+                            <TextBlock Text="Forgot Password?" Foreground="#ff5722" FontSize="11" FontWeight="SemiBold"
+                                       HorizontalAlignment="Right" Cursor="Hand" Margin="0,0,0,16"/>
+
+                            <!-- Error Message -->
+                            <TextBlock x:Name="ErrorMessage" Foreground="#ef4444" FontSize="11" FontWeight="SemiBold" 
+                                       Margin="0,0,0,8" TextWrapping="Wrap" MinHeight="16"/>
+
+                            <!-- Action Login Button -->
+                            <Button x:Name="LoginButton" Content="Login" Click="LoginBtn_Click" IsDefault="True"
+                                    Style="{StaticResource SampleBlueButton}" Height="42" Margin="0,0,0,16"/>
+
+                            <!-- Loading indicator (hidden by default) -->
+                            <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" HorizontalAlignment="Center" 
+                                        Margin="0,0,0,8" Visibility="Collapsed">
+                                <TextBlock Text="Signing in..." FontSize="11" Foreground="#ff5722" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Quick Login Accounts Section (hidden by default, toggleable in Admin Settings) -->
+                            <StackPanel x:Name="DemoAccountsSection" Visibility="Collapsed" Margin="0,0,0,0">
+                                <TextBlock x:Name="QuickLoginLabel" Text="QUICK LOGIN ACCOUNTS" FontSize="10" 
+                                           FontWeight="SemiBold" Foreground="#94a3b8" Margin="0,0,0,8"/>
+
+                                <!-- Compact Role Buttons -->
+                                <WrapPanel x:Name="DemoAccountsList" Orientation="Horizontal"/>
+
+                                <TextBlock x:Name="DemoPasswordHint" Text="Password for all: password" 
+                                           FontSize="10" Foreground="#94a3b8" FontStyle="Italic" 
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+
+                            <!-- Bottom Trademark Note -->
+                            <TextBlock x:Name="TrademarkFooterRight" Text="Tamas Lounge • POS Platform"
+                                       FontSize="10" Foreground="#94a3b8" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

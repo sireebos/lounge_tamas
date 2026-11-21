@@ -1,0 +1,22 @@
+<Window x:Class="RestaurantManager.Views.Dialogs.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Input Dialog" Height="190" Width="420" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="#faf8f5">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="14"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        
+        <TextBlock Name="MessageText" Text="Please enter value:" FontWeight="Bold" Foreground="#18181b" FontSize="13" Margin="0,0,0,8"/>
+        <TextBox Name="InputBox" Grid.Row="1" Style="{StaticResource PillTextBox}" Height="38"/>
+        
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Name="CancelButton" Content="Cancel" IsCancel="True" Style="{StaticResource PillOutlineButton}" Height="36" Padding="16,0" Margin="0,0,8,0"/>
+            <Button Name="OkButton" Content="OK" IsDefault="True" Style="{StaticResource PillPrimaryButton}" Height="36" Padding="18,0" Click="OkButton_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

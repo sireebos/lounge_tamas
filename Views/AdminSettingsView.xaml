@@ -1,0 +1,1324 @@
+<UserControl x:Class="RestaurantManager.Views.AdminSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#faf8f5">
+
+    <UserControl.Resources>
+        <Style x:Key="SettingsLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#71717a"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="SettingsInput" TargetType="TextBox">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="14,11"/>
+            <Setter Property="Background" Value="#faf8f5"/>
+            <Setter Property="BorderBrush" Value="#e4e4e7"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="Foreground" Value="#18181b"/>
+            <Setter Property="Margin" Value="0,0,0,20"/>
+        </Style>
+        <Style x:Key="SectionCard" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Padding" Value="32"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="BorderBrush" Value="#ecece8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Margin" Value="0,0,0,24"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect ShadowDepth="2" BlurRadius="12" Color="#000" Opacity="0.04"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TabBtn" TargetType="Button">
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Padding" Value="24,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#71717a"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="12"
+                                Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#fff1ed"/>
+                                <Setter Property="Foreground" Value="#ff5722"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SaveBtn" TargetType="Button">
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Padding" Value="28,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#ff5722"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ═══ LEFT SIDEBAR ═══ -->
+        <Border Grid.Column="0" Background="White" BorderBrush="#ecece8" BorderThickness="0,0,1,0">
+            <Border.Effect>
+                <DropShadowEffect ShadowDepth="2" BlurRadius="12" Color="#000" Opacity="0.04" Direction="0"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Sidebar Header -->
+                <Border Grid.Row="0" Padding="20,24,20,20">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Border CornerRadius="12" Width="42" Height="42" Margin="0,0,12,0" Background="#ff5722">
+                                <TextBlock Text="⚙" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" Foreground="#18181b"/>
+                                <TextBlock Text="Admin Panel" FontSize="11" Foreground="#71717a"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- Divider -->
+                        <Border Height="1" Background="#ecece8" Margin="0,16,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Sidebar Navigation -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" PanningMode="Both" Padding="12,0,12,12">
+                    <StackPanel>
+                        <!-- Section: Appearance -->
+                        <TextBlock Text="APPEARANCE" FontSize="10" FontWeight="Bold" Foreground="#94a3b8" Margin="12,4,0,10"/>
+                        <Button x:Name="TabBranding" Style="{StaticResource TabBtn}" Click="TabBranding_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🎨" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Branding" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabLoginForm" Style="{StaticResource TabBtn}" Click="TabLoginForm_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🔐" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Login Screen" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabTheme" Style="{StaticResource TabBtn}" Click="TabTheme_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🎨" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Theme Colors" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabReceipt" Style="{StaticResource TabBtn}" Click="TabReceipt_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🧾" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Receipt" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Section: Business -->
+                        <TextBlock Text="BUSINESS" FontSize="10" FontWeight="Bold" Foreground="#94a3b8" Margin="12,20,0,10"/>
+                        <Button x:Name="TabCurrency" Style="{StaticResource TabBtn}" Click="TabCurrency_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="💱" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Currency" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabOrderSettings" Style="{StaticResource TabBtn}" Click="TabOrderSettings_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📦" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Order Settings" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Section: Management -->
+                        <TextBlock Text="MANAGEMENT" FontSize="10" FontWeight="Bold" Foreground="#94a3b8" Margin="12,20,0,10"/>
+                        <Button x:Name="TabUsers" Style="{StaticResource TabBtn}" Click="TabUsers_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="👥" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Users" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabWaiters" Style="{StaticResource TabBtn}" Click="TabWaiters_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🧑‍🍳" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Floor Waiters" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TabCategories" Style="{StaticResource TabBtn}" Click="TabCategories_Click" HorizontalContentAlignment="Left" Padding="14,0,14,0" Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🏷" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Categories" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Sidebar Footer with Save/Reset -->
+                <Border Grid.Row="2" Padding="16,12,16,16" BorderBrush="#f1f5f9" BorderThickness="0,1,0,0">
+                    <StackPanel>
+                        <Button x:Name="SaveBtn" Click="SaveBtn_Click" Style="{StaticResource SaveBtn}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                            <Button.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#ff5722" Offset="0"/>
+                                    <GradientStop Color="#e64a19" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Button.Background>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="💾" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Save All Settings" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Click="ResetBtn_Click" Style="{StaticResource SaveBtn}" Background="#ef4444" HorizontalAlignment="Stretch" Height="38" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="↺" FontSize="16" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Reset Defaults" FontSize="13" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="StatusMessage" FontSize="11" Foreground="#22c55e" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ═══ MAIN CONTENT AREA ═══ -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" PanningMode="Both" Padding="0">
+            <StackPanel Margin="40,32,40,40" HorizontalAlignment="Stretch">
+
+                <!-- ═══════ BRANDING TAB ═══════ -->
+                <StackPanel x:Name="BrandingPanel">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Login Screen Branding" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="These settings control what appears on the login splash screen" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#f0f4ff" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🎨" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Logo -->
+                            <TextBlock Text="LOGO" Style="{StaticResource SettingsLabel}"/>
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,20" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="80" Height="80" CornerRadius="16" Margin="0,0,16,0" ClipToBounds="True">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#ff5722" Offset="0"/>
+                                                <GradientStop Color="#e64a19" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Grid>
+                                            <TextBlock x:Name="LogoPreview" FontSize="36" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Image x:Name="LogoImagePreview" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="Collapsed"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Fallback Emoji (used when no image is set)" FontSize="11" Foreground="#94a3b8" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="LogoEmojiBox" Style="{StaticResource SettingsInput}" Margin="0,0,0,10"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="📁  Upload Logo" Click="UploadLogo_Click"
+                                                    Height="36" Padding="18,0" FontSize="12" FontWeight="SemiBold"
+                                                    Style="{StaticResource SaveBtn}">
+                                                <Button.Background>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                        <GradientStop Color="#ff5722" Offset="0"/>
+                                                        <GradientStop Color="#e64a19" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Button.Background>
+                                            </Button>
+                                            <Button x:Name="RemoveLogoBtn" Content="✕  Remove" Click="RemoveLogo_Click"
+                                                    Height="36" Padding="18,0" FontSize="12" FontWeight="SemiBold"
+                                                    Style="{StaticResource SaveBtn}" Background="#ef4444"
+                                                    Margin="8,0,0,0" Visibility="Collapsed"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="LogoPathLabel" Text="" FontSize="10" Foreground="#94a3b8" Margin="0,6,0,0"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="BUSINESS NAME (e.g. Tama's Palace Lounge)" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="NameLine1Box" Style="{StaticResource SettingsInput}"/>
+                            <TextBox x:Name="NameLine2Box" Visibility="Collapsed"/>
+
+                            <TextBlock Text="TAGLINE" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="TaglineBox" Style="{StaticResource SettingsInput}"/>
+
+                            <TextBlock Text="DESCRIPTION" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="DescriptionBox" Style="{StaticResource SettingsInput}" 
+                                     TextWrapping="Wrap" AcceptsReturn="True" MinHeight="60"/>
+
+                            <TextBlock Text="COPYRIGHT TEXT" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="CopyrightBox" Style="{StaticResource SettingsInput}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ LOGIN FORM TAB ═══════ -->
+                <StackPanel x:Name="LoginFormPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Login Form Text" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Customize the welcome text shown on the right side of the login screen" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#fef2f2" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🔐" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="WINDOW TITLE" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="WindowTitleBox" Style="{StaticResource SettingsInput}"/>
+
+                            <TextBlock Text="WELCOME HEADING" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="WelcomeTitleBox" Style="{StaticResource SettingsInput}"/>
+
+                            <TextBlock Text="WELCOME SUBTITLE" Style="{StaticResource SettingsLabel}"/>
+                            <TextBox x:Name="WelcomeSubtitleBox" Style="{StaticResource SettingsInput}" Margin="0,0,0,20"/>
+
+                            <!-- Login Screen Hero / Background Image & Color Overlay Tint -->
+                            <TextBlock Text="LOGIN SCREEN HERO PHOTO &amp; COLOR OVERLAY" Style="{StaticResource SettingsLabel}"/>
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <!-- Hero Image Row -->
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Preview Thumbnail with Live Tint Overlay -->
+                                        <Border Width="88" Height="60" CornerRadius="10" Background="#e2e8f0" Margin="0,0,16,0" ClipToBounds="True">
+                                            <Grid>
+                                                <Image x:Name="LoginHeroImagePreview" Stretch="UniformToFill"/>
+                                                <Border x:Name="LoginHeroOverlayPreview" Background="#85ff5722"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Left Hero Ambient Background" FontSize="13" FontWeight="SemiBold" Foreground="#0f172a"/>
+                                            <TextBlock x:Name="LoginHeroImagePathLabel" Text="Default Lounge Hero Image" FontSize="11" Foreground="#94a3b8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="Upload lounge interior or ambiance photo. Displays under the color tint." FontSize="11" Foreground="#64748b" Margin="0,2,0,0"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="📁  Upload / Change" Click="UploadLoginHero_Click" Height="36" Padding="16,0"
+                                                    FontSize="12" FontWeight="SemiBold" Style="{StaticResource SaveBtn}"/>
+                                            <Button x:Name="RemoveLoginHeroBtn" Content="✕" Click="RemoveLoginHero_Click" Height="36" Width="36"
+                                                    Margin="8,0,0,0" Background="#fee2e2" Foreground="#ef4444" BorderThickness="0" Cursor="Hand" ToolTip="Remove Hero Image (use solid color)"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Divider -->
+                                    <Border Height="1" Background="#e2e8f0" Margin="0,4,0,16"/>
+
+                                    <!-- Color Overlay Tint Sub-section -->
+                                    <TextBlock Text="PHOTO COLOR OVERLAY TINT" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Choose the color tone applied over the photo. Balances lounge ambiance visibility with sharp white text legibility." FontSize="11.5" Foreground="#94a3b8" Margin="0,0,0,12"/>
+
+                                    <!-- Swatches -->
+                                    <WrapPanel x:Name="LoginOverlaySwatches" Margin="0,0,0,12">
+                                        <Border Tag="#85ff5722" Background="#ff5722" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Terracotta / Coral (Default Brand)"/>
+                                        <Border Tag="#99e64a19" Background="#e64a19" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Deep Terracotta"/>
+                                        <Border Tag="#85f59e0b" Background="#f59e0b" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Warm Amber Gold"/>
+                                        <Border Tag="#9018181b" Background="#18181b" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Cinematic Charcoal"/>
+                                        <Border Tag="#850f172a" Background="#0f172a" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Midnight Navy"/>
+                                        <Border Tag="#858b5cf6" Background="#8b5cf6" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Royal Purple"/>
+                                        <Border Tag="#88451a03" Background="#78350f" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Warm Espresso"/>
+                                        <Border Tag="#85059669" Background="#059669" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Lounge Emerald"/>
+                                        <Border Tag="#50ff5722" Background="#ffab91" Width="32" Height="32" CornerRadius="8" Margin="0,0,8,8" Cursor="Hand"
+                                                MouseLeftButtonDown="LoginOverlaySwatch_Click" BorderBrush="#cbd5e1" BorderThickness="1.5" ToolTip="Light Coral Tint (30%)"/>
+                                    </WrapPanel>
+
+                                    <!-- Hex Input + Preview Swatch + Pick Button -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="LoginOverlayColorBox" Style="{StaticResource SettingsInput}" Margin="0" Grid.Column="0"
+                                                 Text="#85ff5722" TextChanged="LoginOverlayColorBox_TextChanged"/>
+                                        <Border Grid.Column="1" CornerRadius="8" BorderBrush="#e2e8f0" BorderThickness="1.5"
+                                                x:Name="LoginOverlayColorPreview" Background="#ff5722" Width="38" Height="38"
+                                                VerticalAlignment="Top" Margin="8,0,0,0"/>
+                                        <Button Grid.Column="2" Content="🎨" FontSize="16" Width="40" Height="38"
+                                                Click="PickLoginOverlayColor_Click" Cursor="Hand" VerticalAlignment="Top" Margin="6,0,0,0"
+                                                Background="#f1f5f9" BorderBrush="#e2e8f0" BorderThickness="1.5"
+                                                ToolTip="Pick a custom color"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Quick Login Toggle -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="18,14" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Show Quick Login Accounts" FontSize="14" FontWeight="SemiBold" Foreground="#0f172a"/>
+                                        <TextBlock Text="Display user quick-login buttons below the login form" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ShowDemoLoginToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Content="  Enabled" FontSize="13" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ CURRENCY TAB ═══════ -->
+                <StackPanel x:Name="CurrencyPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Currency Settings" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Configure how currency values are displayed throughout the application" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#f0fdf4" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="💱" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="20"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Currency Symbol -->
+                                <StackPanel Grid.Row="0" Grid.Column="0">
+                                    <TextBlock Text="CURRENCY SYMBOL" Style="{StaticResource SettingsLabel}"/>
+                                    <TextBox x:Name="CurrencySymbolBox" Style="{StaticResource SettingsInput}" TextChanged="Currency_Changed"/>
+                                </StackPanel>
+
+                                <!-- Currency Code -->
+                                <StackPanel Grid.Row="0" Grid.Column="2">
+                                    <TextBlock Text="CURRENCY CODE" Style="{StaticResource SettingsLabel}"/>
+                                    <TextBox x:Name="CurrencyCodeBox" Style="{StaticResource SettingsInput}" TextChanged="Currency_Changed"/>
+                                </StackPanel>
+
+                                <!-- Position -->
+                                <StackPanel Grid.Row="1" Grid.Column="0">
+                                    <TextBlock Text="SYMBOL POSITION" Style="{StaticResource SettingsLabel}"/>
+                                    <ComboBox x:Name="CurrencyPositionBox" Padding="14,11" FontSize="14" 
+                                              Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"
+                                              SelectionChanged="Currency_Changed">
+                                        <ComboBoxItem Content="Before amount (R 100)" Tag="before"/>
+                                        <ComboBoxItem Content="After amount (100 R)" Tag="after"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <!-- Decimal Places -->
+                                <StackPanel Grid.Row="1" Grid.Column="2">
+                                    <TextBlock Text="DECIMAL PLACES" Style="{StaticResource SettingsLabel}"/>
+                                    <ComboBox x:Name="DecimalPlacesBox" Padding="14,11" FontSize="14"
+                                              Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"
+                                              SelectionChanged="Currency_Changed">
+                                        <ComboBoxItem Content="0" Tag="0"/>
+                                        <ComboBoxItem Content="1" Tag="1"/>
+                                        <ComboBoxItem Content="2" Tag="2"/>
+                                        <ComboBoxItem Content="3" Tag="3"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <!-- Thousands Separator -->
+                                <StackPanel Grid.Row="2" Grid.Column="0">
+                                    <TextBlock Text="THOUSANDS SEPARATOR" Style="{StaticResource SettingsLabel}"/>
+                                    <ComboBox x:Name="ThousandsSepBox" Padding="14,11" FontSize="14"
+                                              Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"
+                                              SelectionChanged="Currency_Changed">
+                                        <ComboBoxItem Content="Comma (1,000)" Tag=","/>
+                                        <ComboBoxItem Content="Period (1.000)" Tag="."/>
+                                        <ComboBoxItem Content="Space (1 000)" Tag=" "/>
+                                        <ComboBoxItem Content="None (1000)" Tag=""/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <!-- Decimal Separator -->
+                                <StackPanel Grid.Row="2" Grid.Column="2">
+                                    <TextBlock Text="DECIMAL SEPARATOR" Style="{StaticResource SettingsLabel}"/>
+                                    <ComboBox x:Name="DecimalSepBox" Padding="14,11" FontSize="14"
+                                              Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"
+                                              SelectionChanged="Currency_Changed">
+                                        <ComboBoxItem Content="Period (0.00)" Tag="."/>
+                                        <ComboBoxItem Content="Comma (0,00)" Tag=","/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Live Preview -->
+                            <Border Margin="0,8,0,0" CornerRadius="14" Padding="24,20" ClipToBounds="True">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#ff5722" Offset="0"/>
+                                        <GradientStop Color="#e64a19" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="LIVE PREVIEW" FontSize="10" Foreground="#ffffffaa" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="CurrencyPreview" Text="R 1,234.56" FontSize="32" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="CurrencyCodePreview" Text="ZAR" FontSize="13" Foreground="#ffffffbb" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Common Presets -->
+                            <TextBlock Text="QUICK PRESETS" Style="{StaticResource SettingsLabel}" Margin="0,20,0,8"/>
+                            <WrapPanel>
+                                <Button Content="🇿🇦 ZAR (R)" Tag="ZAR" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇺🇸 USD ($)" Tag="USD" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇪🇺 EUR (€)" Tag="EUR" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇬🇧 GBP (£)" Tag="GBP" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇯🇵 JPY (¥)" Tag="JPY" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇳🇬 NGN (₦)" Tag="NGN" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇮🇳 INR (₹)" Tag="INR" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🇧🇷 BRL (R$)" Tag="BRL" Click="CurrencyPreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ THEME COLORS TAB ═══════ -->
+                <StackPanel x:Name="ThemePanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Card Theme Colors" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Customize the gradient colors of stat cards across Dashboard and Inventory" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#faf5ff" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🎨" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Card 1 -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,16" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="Card1Preview" CornerRadius="14" Width="80" Height="60" Margin="0,0,16,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop x:Name="Card1Stop1" Color="#ff5722" Offset="0"/>
+                                                <GradientStop x:Name="Card1Stop2" Color="#e64a19" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <TextBlock Text="💰" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="CARD 1 — Revenue / Total Items" FontSize="12" FontWeight="Bold" Foreground="#334155" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Start Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card1Color1Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="End Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card1Color2Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 2 -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,16" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="Card2Preview" CornerRadius="14" Width="80" Height="60" Margin="0,0,16,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop x:Name="Card2Stop1" Color="#f97316" Offset="0"/>
+                                                <GradientStop x:Name="Card2Stop2" Color="#ea580c" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <TextBlock Text="🔥" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="CARD 2 — Today's Orders / Low Stock" FontSize="12" FontWeight="Bold" Foreground="#334155" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Start Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card2Color1Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="End Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card2Color2Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 3 -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,16" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="Card3Preview" CornerRadius="14" Width="80" Height="60" Margin="0,0,16,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop x:Name="Card3Stop1" Color="#10b981" Offset="0"/>
+                                                <GradientStop x:Name="Card3Stop2" Color="#059669" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <TextBlock Text="📦" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="CARD 3 — All Orders / Out of Stock" FontSize="12" FontWeight="Bold" Foreground="#334155" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Start Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card3Color1Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="End Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card3Color2Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 4 -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,16" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="Card4Preview" CornerRadius="14" Width="80" Height="60" Margin="0,0,16,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop x:Name="Card4Stop1" Color="#8b5cf6" Offset="0"/>
+                                                <GradientStop x:Name="Card4Stop2" Color="#6d28d9" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <TextBlock Text="📊" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="CARD 4 — Inventory / Stock Value" FontSize="12" FontWeight="Bold" Foreground="#334155" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Start Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card4Color1Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="End Color" FontSize="10" Foreground="#94a3b8" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="Card4Color2Box" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardColor_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Color Presets -->
+                            <TextBlock Text="QUICK THEME PRESETS" Style="{StaticResource SettingsLabel}" Margin="0,8,0,8"/>
+                            <WrapPanel>
+                                <Button Content="🌈 Default" Tag="default" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🌊 Ocean" Tag="ocean" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🌅 Sunset" Tag="sunset" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🌿 Forest" Tag="forest" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🍬 Candy" Tag="candy" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                                <Button Content="🌙 Midnight" Tag="midnight" Click="ThemePreset_Click" Style="{StaticResource TabBtn}" Margin="0,0,8,8"/>
+                            </WrapPanel>
+
+                            <!-- Card Text Color -->
+                            <TextBlock Text="CARD TEXT / ICON COLOR" Style="{StaticResource SettingsLabel}" Margin="0,12,0,0"/>
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,0" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="CardTextPreview" CornerRadius="14" Width="80" Height="60" Margin="0,0,16,0" Background="#334155">
+                                        <TextBlock x:Name="CardTextPreviewText" Text="Aa" FontSize="24" FontWeight="Bold" Foreground="White"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Text color for all stat card labels, values, and icons" FontSize="11" Foreground="#94a3b8" Margin="0,0,0,6"/>
+                                        <TextBox x:Name="CardTextColorBox" Style="{StaticResource SettingsInput}" Margin="0" TextChanged="CardTextColor_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ RECEIPT TAB ═══════ -->
+                <StackPanel x:Name="ReceiptPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Receipt Settings" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Customize the header and footer text that appear on printed receipts" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#f0fdf4" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🧾" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Receipt Header -->
+                            <StackPanel Margin="0,0,0,18">
+                                <TextBlock Text="RECEIPT HEADER" Style="{StaticResource SettingsLabel}"/>
+                                <TextBlock Text="Additional text shown at the top of the receipt (below the business name). Use for address, phone, etc." FontSize="11" Foreground="#94a3b8" Margin="0,0,0,6"/>
+                                <TextBox x:Name="ReceiptHeaderBox" Style="{StaticResource SettingsInput}" 
+                                         AcceptsReturn="True" TextWrapping="Wrap" Height="100" VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+
+                            <!-- Receipt Footer -->
+                            <StackPanel Margin="0,0,0,18">
+                                <TextBlock Text="RECEIPT FOOTER" Style="{StaticResource SettingsLabel}"/>
+                                <TextBlock Text="Text shown at the bottom of the receipt. Use for thank you message, return policy, etc." FontSize="11" Foreground="#94a3b8" Margin="0,0,0,6"/>
+                                <TextBox x:Name="ReceiptFooterBox" Style="{StaticResource SettingsInput}" 
+                                         AcceptsReturn="True" TextWrapping="Wrap" Height="100" VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+
+                            <!-- Print Logo Setting -->
+                            <Border Background="#f8fafc" CornerRadius="12" Padding="18,14" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Print Logo on Receipt" FontSize="14" FontWeight="SemiBold" Foreground="#0f172a"/>
+                                        <TextBlock Text="Determine if the company logo should be printed at the top of the receipt" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="PrintLogoOnReceiptToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Content="  Enabled" FontSize="13" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Payment Methods -->
+                            <Border Background="#f8fafc" CornerRadius="12" Padding="18,14" Margin="0,18,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="💳 PAYMENT METHODS" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Toggle which payment methods are available at checkout" FontSize="11" Foreground="#94a3b8" Margin="0,0,0,12"/>
+                                    <CheckBox x:Name="PayMethodCash" Content="  💵  Cash" FontSize="13" Margin="0,0,0,8" IsChecked="True" Click="PayMethodToggle_Click"/>
+                                    <CheckBox x:Name="PayMethodTransfer" Content="  🏦  Bank Transfer" FontSize="13" Margin="0,0,0,8" IsChecked="True" Click="PayMethodToggle_Click"/>
+                                    <CheckBox x:Name="PayMethodPOS" Content="  💳  POS" FontSize="13" Margin="0,0,0,8" IsChecked="True" Click="PayMethodToggle_Click"/>
+                                    <CheckBox x:Name="PayMethodCashTransfer" Content="  💵🏦  Cash &amp; Transfer" FontSize="13" Margin="0,0,0,8" IsChecked="True" Click="PayMethodToggle_Click"/>
+                                    <CheckBox x:Name="PayMethodCashPOS" Content="  💵💳  Cash &amp; POS" FontSize="13" IsChecked="True" Click="PayMethodToggle_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Preview hint -->
+                            <Border Background="#f8fafc" CornerRadius="12" Padding="18,14" Margin="0,18,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="💡 TIP" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,6"/>
+                                    <TextBlock Text="The receipt will automatically include your business name, order details, items, totals, and payment info. Use Header for your address/phone and Footer for a custom message." 
+                                               FontSize="12" Foreground="#64748b" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ USERS TAB ═══════ -->
+                <StackPanel x:Name="UsersPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="User Management" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Create new users and assign roles" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#eff6ff" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="👥" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Create User Form -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="24" Margin="0,0,0,24" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="CREATE NEW USER" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,16"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="FULL NAME" Style="{StaticResource SettingsLabel}"/>
+                                            <TextBox x:Name="NewUserName" Style="{StaticResource SettingsInput}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="EMAIL" Style="{StaticResource SettingsLabel}"/>
+                                            <TextBox x:Name="NewUserEmail" Style="{StaticResource SettingsInput}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="PASSWORD" Style="{StaticResource SettingsLabel}"/>
+                                            <PasswordBox x:Name="NewUserPassword" FontSize="14" Padding="14,11"
+                                                         Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Visibility="Collapsed">
+                                            <TextBlock Text="DEPARTMENT (optional)" Style="{StaticResource SettingsLabel}"/>
+                                            <ComboBox x:Name="NewUserDepartment" Padding="14,11" FontSize="14"
+                                                      Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20">
+                                                <ComboBoxItem Content="Lounge" IsSelected="True"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Role Checkboxes -->
+                                    <TextBlock Text="ROLES (select one or more)" Style="{StaticResource SettingsLabel}"/>
+                                    <WrapPanel Margin="0,0,0,16">
+                                        <CheckBox x:Name="RoleStaff" Content="  Staff" IsChecked="True" Margin="0,0,20,8" FontSize="13" FontWeight="SemiBold" VerticalContentAlignment="Center"/>
+                                        <CheckBox x:Name="RoleAdmin" Content="  Admin" Margin="0,0,20,8" FontSize="13" FontWeight="SemiBold" VerticalContentAlignment="Center"/>
+                                        <CheckBox x:Name="RoleDeveloper" Content="  Developer" Margin="0,0,20,8" FontSize="13" FontWeight="SemiBold" VerticalContentAlignment="Center"/>
+                                    </WrapPanel>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="＋  Create User" Click="CreateUser_Click" Style="{StaticResource SaveBtn}" Height="40" Padding="24,0">
+                                            <Button.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#ff5722" Offset="0"/>
+                                                    <GradientStop Color="#e64a19" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Button.Background>
+                                        </Button>
+                                        <TextBlock x:Name="UserStatusMessage" FontSize="12" Foreground="#22c55e" FontWeight="SemiBold" 
+                                                   VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Existing Users List -->
+                            <TextBlock Text="EXISTING USERS" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="UsersListPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ FLOOR WAITERS TAB ═══════ -->
+                <StackPanel x:Name="WaitersPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Floor Waiters Directory" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Manage roaming floor waiters who take table order slips" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#f0fdf4" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🧑‍🍳" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Register Waiter Action Bar -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="20" Margin="0,0,0,24" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="➕ Register Floor Waiter" Click="RegisterWaiterBtn_Click"
+                                            Style="{StaticResource SaveBtn}" Height="40" Padding="20,0">
+                                        <Button.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#d97736" Offset="0"/>
+                                                <GradientStop Color="#ea580c" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Button.Background>
+                                    </Button>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="ROAMING TABLE WAITERS DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                                        <TextBlock Text="Waiters assigned to take physical slips at tables" FontSize="12" Foreground="#64748b" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <TextBlock x:Name="WaiterStatusMessage" FontSize="12" Foreground="#22c55e" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                            <!-- Waiters Cards Container -->
+                            <StackPanel x:Name="WaitersListPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════ ORDER SETTINGS TAB (Admin + Dev) ═══════ -->
+                <StackPanel x:Name="OrderSettingsPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Order Settings" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Control card and tab sizing in the Orders view" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#f0f4ff" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="📦" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Product Card Size -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="24" BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="ORDER PRODUCT CARD SIZE" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Control the size of product/menu item cards in the Orders view" FontSize="12" Foreground="#94a3b8" Margin="0,0,0,16"/>
+
+                                    <WrapPanel Margin="0,0,0,16">
+                                        <!-- Small option -->
+                                        <Border x:Name="CardSizeSmall" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="small">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="45" Height="30" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Small" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- Medium option -->
+                                        <Border x:Name="CardSizeMedium" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#ff5722" BorderThickness="2" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="medium">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="50" Height="38" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Medium" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- Large option -->
+                                        <Border x:Name="CardSizeLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="large">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="55" Height="44" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- XLarge option -->
+                                        <Border x:Name="CardSizeXLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="xlarge">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="60" Height="50" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="X-Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- XXLarge option -->
+                                        <Border x:Name="CardSizeXXLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,0,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="xxlarge">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="66" Height="56" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="XX-Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- XXXLarge option -->
+                                        <Border x:Name="CardSizeXXXLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,0,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CardSizeOption_Click" Tag="xxxlarge">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="72" Height="62" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="📦" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="XXX-Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
+
+                                    <!-- Font Settings Row -->
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Font Size -->
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="FONT SIZE" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,6"/>
+                                            <ComboBox x:Name="CardFontSizeBox" FontSize="13" Padding="8,6" SelectionChanged="CardFontSize_Changed">
+                                                <ComboBoxItem Content="Auto (based on card size)" Tag="0"/>
+                                                <ComboBoxItem Content="10 px" Tag="10"/>
+                                                <ComboBoxItem Content="12 px" Tag="12"/>
+                                                <ComboBoxItem Content="14 px" Tag="14"/>
+                                                <ComboBoxItem Content="16 px" Tag="16"/>
+                                                <ComboBoxItem Content="18 px" Tag="18"/>
+                                                <ComboBoxItem Content="20 px" Tag="20"/>
+                                                <ComboBoxItem Content="22 px" Tag="22"/>
+                                                <ComboBoxItem Content="24 px" Tag="24"/>
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <!-- Font Weight -->
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="FONT WEIGHT" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,6"/>
+                                            <ComboBox x:Name="CardFontWeightBox" FontSize="13" Padding="8,6" SelectionChanged="CardFontWeight_Changed">
+                                                <ComboBoxItem Content="Normal" Tag="Normal"/>
+                                                <ComboBoxItem Content="Semi-Bold" Tag="SemiBold"/>
+                                                <ComboBoxItem Content="Bold" Tag="Bold"/>
+                                                <ComboBoxItem Content="Extra Bold" Tag="ExtraBold"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Background="#eff6ff" CornerRadius="8" Padding="12,10">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="💡" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Larger cards are easier to tap on touch screens. Font size 'Auto' adjusts based on card size." FontSize="11" Foreground="#64748b" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Category Tab Size -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="24" BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="CATEGORY TAB SIZE" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Control the size of category tabs in the Orders view" FontSize="12" Foreground="#94a3b8" Margin="0,0,0,16"/>
+
+                                    <WrapPanel>
+                                        <!-- Small -->
+                                        <Border x:Name="CatTabSizeSmall" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CatTabSizeOption_Click" Tag="small">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="45" Height="22" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="🏷" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Small" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- Medium -->
+                                        <Border x:Name="CatTabSizeMedium" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#ff5722" BorderThickness="2" Cursor="Hand"
+                                                MouseLeftButtonDown="CatTabSizeOption_Click" Tag="medium">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="55" Height="28" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="🏷" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Medium" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- Large -->
+                                        <Border x:Name="CatTabSizeLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,10,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CatTabSizeOption_Click" Tag="large">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="65" Height="34" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="🏷" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- X-Large -->
+                                        <Border x:Name="CatTabSizeXLarge" Background="White" CornerRadius="12" Padding="16,12" Margin="0,0,0,10"
+                                                BorderBrush="#e2e8f0" BorderThickness="1.5" Cursor="Hand"
+                                                MouseLeftButtonDown="CatTabSizeOption_Click" Tag="xlarge">
+                                            <StackPanel HorizontalAlignment="Center" Width="70">
+                                                <Border Background="#f0f4ff" CornerRadius="6" Width="72" Height="40" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <TextBlock Text="🏷" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="X-Large" FontSize="11" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
+
+                                    <Border Background="#eff6ff" CornerRadius="8" Padding="12,10" Margin="0,8,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="💡" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Larger category tabs are easier to find and tap on touch screens." FontSize="11" Foreground="#64748b" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Live Interactive Preview Card -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="24" BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="LIVE PREVIEW" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Preview how menu cards and category tabs appear on the POS screen" FontSize="12" Foreground="#94a3b8" Margin="0,0,0,16"/>
+
+                                    <!-- Sample Category Tab -->
+                                    <TextBlock Text="CATEGORY TAB SAMPLE" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,8"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                                        <Border x:Name="PreviewCatTab" Background="#ff5722" CornerRadius="16" Padding="18,6" Margin="0,0,8,0">
+                                            <TextBlock x:Name="PreviewCatTabText" Text="Cocktails" FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <Border Background="White" BorderBrush="#e4e4e7" BorderThickness="1" CornerRadius="16" Padding="18,6">
+                                            <TextBlock Text="Special Dishes" FontSize="13" FontWeight="SemiBold" Foreground="#52525b" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- Sample Product Card -->
+                                    <TextBlock Text="MENU CARD SAMPLE" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="0,0,0,8"/>
+                                    <Border x:Name="PreviewProductCard" Width="220" HorizontalAlignment="Left" Background="White" CornerRadius="16" BorderBrush="#ecece8" BorderThickness="1">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <!-- Card Header Image -->
+                                            <Border x:Name="PreviewCardImgBorder" Grid.Row="0" Width="220" Height="140" CornerRadius="16,16,0,0" Background="#f1f5f9" ClipToBounds="True">
+                                                <Grid>
+                                                    <Image x:Name="PreviewCardImage" Source="/Resources/Products/prod_bbq_wings.jpg" Stretch="UniformToFill"/>
+                                                    <!-- Stock Badge -->
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Padding="8,4" CornerRadius="8" Background="#eeffffff">
+                                                        <TextBlock Text="Stock: 25" FontSize="9.5" FontWeight="Bold" Foreground="#18181b"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- Card Details -->
+                                            <StackPanel Grid.Row="1" Margin="14,12,14,14">
+                                                <TextBlock x:Name="PreviewCardTitle" Text="Spicy BBQ Chicken Wings" FontSize="13.5" FontWeight="Bold" Foreground="#18181b"/>
+                                                <TextBlock x:Name="PreviewCardDesc" Text="Special Dishes • Hot &amp; Spicy" FontSize="10.5" Foreground="#71717a" Margin="0,3,0,0"/>
+                                                <Grid Margin="0,10,0,0">
+                                                    <TextBlock x:Name="PreviewCardPrice" Text="₦4,500" FontSize="14" FontWeight="Bold" Foreground="#18181b" VerticalAlignment="Center"/>
+                                                    <Border x:Name="PreviewCardAddBtn" HorizontalAlignment="Right" Background="#ff5722" CornerRadius="12" Padding="14,5">
+                                                        <TextBlock Text="+ Add" FontSize="11.5" FontWeight="Bold" Foreground="White"/>
+                                                    </Border>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Save Order Settings Action -->
+                            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                <Button x:Name="SaveOrderSettingsBtn" Content="💾  Save Order Settings" Click="SaveBtn_Click"
+                                        Style="{StaticResource SaveBtn}" Height="42" Padding="28,0">
+                                    <Button.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#ff5722" Offset="0"/>
+                                            <GradientStop Color="#e64a19" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Button.Background>
+                                </Button>
+                                <TextBlock x:Name="OrderSettingsStatusMessage" FontSize="12" Foreground="#22c55e" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel x:Name="CategoriesPanel" Visibility="Collapsed">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,24">
+                                <StackPanel>
+                                    <TextBlock Text="Category Management" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                                    <TextBlock Text="Create and organize product categories and sub-categories" FontSize="12" Foreground="#94a3b8" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Background="#fef9c3" CornerRadius="10" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="🏷" FontSize="18"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Create Category Form -->
+                            <Border Background="#f8fafc" CornerRadius="14" Padding="24" Margin="0,0,0,24" BorderBrush="#e2e8f0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="CREATE NEW CATEGORY" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,16"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="100"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="CATEGORY NAME" Style="{StaticResource SettingsLabel}"/>
+                                            <TextBox x:Name="NewCatName" Style="{StaticResource SettingsInput}" Margin="0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="ICON" Style="{StaticResource SettingsLabel}"/>
+                                            <TextBox x:Name="NewCatIcon" Style="{StaticResource SettingsInput}" Margin="0" Text="🏷"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="COLOR" Style="{StaticResource SettingsLabel}"/>
+                                            <TextBox x:Name="NewCatColor" Style="{StaticResource SettingsInput}" Margin="0" Text="#ff5722"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button Content="＋  Create Category" Click="CreateCat_Click" Style="{StaticResource SaveBtn}" Height="40" Padding="24,0">
+                                            <Button.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#ff5722" Offset="0"/>
+                                                    <GradientStop Color="#e64a19" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Button.Background>
+                                        </Button>
+                                        <TextBlock x:Name="CatStatusMessage" FontSize="12" Foreground="#22c55e" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Categories List -->
+                            <TextBlock Text="CATEGORIES" FontSize="12" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="CatListPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ═══ CHANGE PASSWORD OVERLAY ═══ -->
+        <Grid x:Name="ChangePasswordOverlay" Grid.ColumnSpan="2" Visibility="Collapsed">
+            <Border Background="#000" Opacity="0.5" MouseDown="ClosePasswordOverlay_Click"/>
+            <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    CornerRadius="22" ClipToBounds="True">
+                <Border.Effect>
+                    <DropShadowEffect ShadowDepth="10" BlurRadius="40" Color="#000" Opacity="0.2"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Border Grid.Row="0" Padding="24,18,24,14">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#f59e0b" Offset="0"/>
+                                <GradientStop Color="#d97706" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="🔑 Change Password" FontSize="18" FontWeight="Bold" Foreground="White"/>
+                                <TextBlock x:Name="PwOverlayUserName" Text="" FontSize="11" Foreground="#ffffffaa" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="ClosePasswordOverlay_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Body -->
+                    <Border Grid.Row="1" Background="White" Padding="24,20,24,24">
+                        <StackPanel>
+                            <TextBlock Text="NEW PASSWORD" Style="{StaticResource SettingsLabel}"/>
+                            <PasswordBox x:Name="OverlayNewPassword" FontSize="14" Padding="14,11"
+                                         Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,16"
+                                         PreviewKeyDown="OverlayPassword_KeyDown"/>
+
+                            <TextBlock Text="CONFIRM NEW PASSWORD" Style="{StaticResource SettingsLabel}"/>
+                            <PasswordBox x:Name="OverlayConfirmPassword" FontSize="14" Padding="14,11"
+                                         Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" Margin="0,0,0,20"
+                                         PreviewKeyDown="OverlayPassword_KeyDown"/>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="💾  Save Password" Click="SavePasswordOverlay_Click" Style="{StaticResource SaveBtn}" Height="42" Padding="24,0">
+                                    <Button.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#f59e0b" Offset="0"/>
+                                            <GradientStop Color="#d97706" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Button.Background>
+                                </Button>
+                                <Button Content="Cancel" Click="ClosePasswordOverlay_Click" Style="{StaticResource SaveBtn}" 
+                                        Background="#e2e8f0" Foreground="#475569" Height="42" Padding="24,0" Margin="8,0,0,0"/>
+                                <TextBlock x:Name="PwOverlayStatus" FontSize="12" FontWeight="SemiBold" 
+                                           VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+    </Grid>
+</UserControl>

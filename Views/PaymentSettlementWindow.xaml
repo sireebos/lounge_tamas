@@ -1,0 +1,124 @@
+<Window x:Class="RestaurantManager.Views.PaymentSettlementWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settle Order Payment" Height="580" Width="480"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent">
+
+    <Window.Resources>
+        <Style x:Key="PayRadioStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#334155"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="1.5" CornerRadius="14">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#fff7ed"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#d97736"/>
+                                <Setter Property="Foreground" Value="#d97736"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="24" Background="#ffffff" Margin="15" BorderBrush="#e2e8f0" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="30" ShadowDepth="4" Color="#000000" Opacity="0.2"/>
+        </Border.Effect>
+
+        <Grid Margin="28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- Title Header -->
+                <RowDefinition Height="Auto"/> <!-- Order Amount Banner -->
+                <RowDefinition Height="*"/>    <!-- Payment Methods & Inputs -->
+                <RowDefinition Height="Auto"/> <!-- Action Buttons -->
+            </Grid.RowDefinitions>
+
+            <!-- 1. HEADER -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,16" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Button DockPanel.Dock="Right" Content="✕" Width="28" Height="28" Background="Transparent" 
+                        BorderThickness="0" Foreground="#94a3b8" FontSize="14" Cursor="Hand" Click="CancelBtn_Click"/>
+                <StackPanel>
+                    <TextBlock Text="Payment Settlement" FontSize="20" FontWeight="Bold" Foreground="#0f172a"/>
+                    <TextBlock x:Name="SubtitleText" Text="Table 1 • Assigned Waiter: Chidi Okafor" FontSize="12" Foreground="#64748b" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- 2. TOTAL AMOUNT BANNER -->
+            <Border Grid.Row="1" Background="#fff7ed" BorderBrush="#fdba74" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,18">
+                <DockPanel>
+                    <TextBlock Text="TOTAL TO PAY:" FontSize="13" FontWeight="Bold" Foreground="#9a3412" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TotalPayableText" Text="₦0" FontSize="24" FontWeight="Bold" Foreground="#d97736" HorizontalAlignment="Right"/>
+                </DockPanel>
+            </Border>
+
+            <!-- 3. PAYMENT METHODS -->
+            <StackPanel Grid.Row="2" VerticalAlignment="Center">
+                <TextBlock Text="SELECT PAYMENT METHOD" FontSize="11" FontWeight="Bold" Foreground="#64748b" Margin="2,0,0,10"/>
+
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Cash -->
+                    <RadioButton x:Name="PayCashRadio" Grid.Column="0" Content="💵 Cash" IsChecked="True" 
+                                 GroupName="PayMethod" Style="{StaticResource PayRadioStyle}" Margin="0,0,4,0"/>
+
+                    <!-- POS -->
+                    <RadioButton x:Name="PayPosRadio" Grid.Column="1" Content="💳 POS Card" 
+                                 GroupName="PayMethod" Style="{StaticResource PayRadioStyle}" Margin="2,0,2,0"/>
+
+                    <!-- Transfer -->
+                    <RadioButton x:Name="PayTransferRadio" Grid.Column="2" Content="📱 Transfer" 
+                                 GroupName="PayMethod" Style="{StaticResource PayRadioStyle}" Margin="4,0,0,0"/>
+                </Grid>
+
+                <!-- Tendered Cash / Reference Input -->
+                <TextBlock Text="AMOUNT TENDERED / REFERENCE" FontSize="11" FontWeight="Bold" Foreground="#64748b" Margin="2,0,0,6"/>
+                <TextBox x:Name="TenderedInput" Style="{StaticResource PillTextBox}" Text="" Height="42" Margin="0,0,0,12" TextChanged="TenderedInput_TextChanged"/>
+
+                <!-- Change Calculation Banner -->
+                <Border x:Name="ChangeBorder" Background="#f1f5f9" CornerRadius="12" Padding="12,8" Margin="0,0,0,14">
+                    <DockPanel>
+                        <TextBlock Text="CHANGE DUE:" FontSize="12" FontWeight="Bold" Foreground="#475569" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ChangeDueText" Text="₦0" FontSize="14" FontWeight="Bold" Foreground="#10b981" HorizontalAlignment="Right"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- Print Receipt Checkbox -->
+                <CheckBox x:Name="PrintReceiptCheckBox" Content="Print 80mm Thermal Receipt upon settlement" 
+                          IsChecked="True" Foreground="#334155" FontSize="12" FontWeight="Medium" Margin="4,0,0,0"/>
+            </StackPanel>
+
+            <!-- 4. ACTION BUTTONS -->
+            <Grid Grid.Row="3" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.4*"/>
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Content="Cancel" Click="CancelBtn_Click"
+                        Style="{StaticResource PillOutlineButton}" Height="46" Margin="0,0,8,0"/>
+
+                <Button Grid.Column="1" Content="✓ Confirm &amp; Settle" Click="ConfirmBtn_Click"
+                        Style="{StaticResource PillPrimaryButton}" Height="46" FontSize="14" FontWeight="Bold"/>
+            </Grid>
+        </Grid>
+    </Border>
+
+</Window>

@@ -1,0 +1,538 @@
+﻿[
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "33 Export",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/gQakcjw2TYonpjrxsVQN8Ogc7xRN52iF4QAW8BOQ.jpg",
+        "LocalImagePath":  "Resources\\Products\\33_export_gQakcjw2TYonpjrxsVQN8Ogc7xRN52iF4QAW8BOQ.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Action Bitters",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/XzyIXLD6lu1hLVT6E9yG0oWUlkXWpONIxfgDzZA5.jpg",
+        "LocalImagePath":  "Resources\\Products\\action_bitters_XzyIXLD6lu1hLVT6E9yG0oWUlkXWpONIxfgDzZA5.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Agor Wine",
+        "Price":  15000,
+        "PriceRaw":  "₦15,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/cdHBU522KGkaaZyvlJZUyCKhpc2ov44xop1AAZOP.jpg",
+        "LocalImagePath":  "Resources\\Products\\agor_wine_cdHBU522KGkaaZyvlJZUyCKhpc2ov44xop1AAZOP.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "American Honey",
+        "Price":  40000,
+        "PriceRaw":  "₦40,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/YT4tP1qKz3nWcXG54VKtWF2H0njDLdk35hbRUUoN.jpg",
+        "LocalImagePath":  "Resources\\Products\\american_honey_YT4tP1qKz3nWcXG54VKtWF2H0njDLdk35hbRUUoN.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Andre Rose",
+        "Price":  20000,
+        "PriceRaw":  "₦20,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/Y349oT3TKdnidEa4SXz0ORaIg6MTlsjYO4b3I9fk.jpg",
+        "LocalImagePath":  "Resources\\Products\\andre_rose_Y349oT3TKdnidEa4SXz0ORaIg6MTlsjYO4b3I9fk.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Azul",
+        "Price":  500000,
+        "PriceRaw":  "₦500,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/m0q3e02d3tdKtSrLXFdb3gl47sd5PEQ25d3JMwo6.jpg",
+        "LocalImagePath":  "Resources\\Products\\azul_m0q3e02d3tdKtSrLXFdb3gl47sd5PEQ25d3JMwo6.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Beliare Rose",
+        "Price":  90000,
+        "PriceRaw":  "₦90,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/6CcSGczYSB4arokXtvB23MFXWZbA20C2DFXxO74Q.jpg",
+        "LocalImagePath":  "Resources\\Products\\beliare_rose_6CcSGczYSB4arokXtvB23MFXWZbA20C2DFXxO74Q.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Big extra coal",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/6wCVaAas4zepGWv9EVNGxg4QLCPstCP24IkM3HSN.jpg",
+        "LocalImagePath":  "Resources\\Products\\big_extra_coal_6wCVaAas4zepGWv9EVNGxg4QLCPstCP24IkM3HSN.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Big Gordons",
+        "Price":  10000,
+        "PriceRaw":  "₦10,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/U5OOMY6j7bRI4HtZd9LdNs2wxyunx8rZs5lkDBRk.jpg",
+        "LocalImagePath":  "Resources\\Products\\big_gordons_U5OOMY6j7bRI4HtZd9LdNs2wxyunx8rZs5lkDBRk.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Big milkshake",
+        "Price":  10000,
+        "PriceRaw":  "₦10,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/8cZsv5GlxUu5mzj1lw3yR7oUTRlU1OaUn4KOS4zM.jpg",
+        "LocalImagePath":  "Resources\\Products\\big_milkshake_8cZsv5GlxUu5mzj1lw3yR7oUTRlU1OaUn4KOS4zM.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Big Orijin Bitters",
+        "Price":  10000,
+        "PriceRaw":  "₦10,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/uOuDk2VIH7yOQ8SQ9VU3JPhDNGu9jSLC8CNGlUm0.jpg",
+        "LocalImagePath":  "Resources\\Products\\big_orijin_bitters_uOuDk2VIH7yOQ8SQ9VU3JPhDNGu9jSLC8CNGlUm0.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Big vodka",
+        "Price":  10000,
+        "PriceRaw":  "₦10,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/CxBsorz5HXCc4tEs0Y4t1pAsYNQKKXiJbfXZXnsa.jpg",
+        "LocalImagePath":  "Resources\\Products\\big_vodka_CxBsorz5HXCc4tEs0Y4t1pAsYNQKKXiJbfXZXnsa.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Black Bullet",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/Ew5NGOKruMP2E3o2amesygta3zBKbxtQa7G9GMY1.jpg",
+        "LocalImagePath":  "Resources\\Products\\black_bullet_Ew5NGOKruMP2E3o2amesygta3zBKbxtQa7G9GMY1.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Blue Bullet",
+        "Price":  2500,
+        "PriceRaw":  "₦2,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/7f5cD5p1GtTNL9Lk7aeOHw3Ajv7ky8YLloRqyY6o.jpg",
+        "LocalImagePath":  "Resources\\Products\\blue_bullet_7f5cD5p1GtTNL9Lk7aeOHw3Ajv7ky8YLloRqyY6o.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Camino Tequila",
+        "Price":  40000,
+        "PriceRaw":  "₦40,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/b1m5mo08el4m9lmb3kvUK0h6kzv1eTPz2TF6mBzl.jpg",
+        "LocalImagePath":  "Resources\\Products\\camino_tequila_b1m5mo08el4m9lmb3kvUK0h6kzv1eTPz2TF6mBzl.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Carlo rossi",
+        "Price":  15000,
+        "PriceRaw":  "₦15,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/bVBGDtG8loMm32H6kIWDiJEB5QwvLvNwWk1EAlgc.jpg",
+        "LocalImagePath":  "Resources\\Products\\carlo_rossi_bVBGDtG8loMm32H6kIWDiJEB5QwvLvNwWk1EAlgc.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Casamigo",
+        "Price":  500000,
+        "PriceRaw":  "₦500,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/h5lMluXv3TkpeuN287SuQ0S1EOjySKLpZ7zoFAht.jpg",
+        "LocalImagePath":  "Resources\\Products\\casamigo_h5lMluXv3TkpeuN287SuQ0S1EOjySKLpZ7zoFAht.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Ciroc",
+        "Price":  70000,
+        "PriceRaw":  "₦70,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/vZcdcyqOgAcCQF1ezbrVGqLy3dk59RVEkx5tWp02.jpg",
+        "LocalImagePath":  "Resources\\Products\\ciroc_vZcdcyqOgAcCQF1ezbrVGqLy3dk59RVEkx5tWp02.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "cocktail",
+        "Price":  5000,
+        "PriceRaw":  "₦5,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/NLZxSUS2rlYZRptXvs2vxdybPlKFAplXIFBSGfbE.jpg",
+        "LocalImagePath":  "Resources\\Products\\cocktail_NLZxSUS2rlYZRptXvs2vxdybPlKFAplXIFBSGfbE.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Coke",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/ZZeDBIBWeVc2hNdj3hxDZ2khh1KZ9LF1EYCxI8qJ.jpg",
+        "LocalImagePath":  "Resources\\Products\\coke_ZZeDBIBWeVc2hNdj3hxDZ2khh1KZ9LF1EYCxI8qJ.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Desperado",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/SDR3NnKGnu5Q1SAPYdbPZSxjFpTlW8z2EX63sUMF.jpg",
+        "LocalImagePath":  "Resources\\Products\\desperado_SDR3NnKGnu5Q1SAPYdbPZSxjFpTlW8z2EX63sUMF.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Don Julio",
+        "Price":  500000,
+        "PriceRaw":  "₦500,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/82mvFaBTPmqwe1LukEOf21WxOvQTOvqSNLymGPKF.jpg",
+        "LocalImagePath":  "Resources\\Products\\don_julio_82mvFaBTPmqwe1LukEOf21WxOvQTOvqSNLymGPKF.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Double Black",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/WpsKqkG6piIghj0QMDW9lJnuzZnpNLRnjiaaOXMt.jpg",
+        "LocalImagePath":  "Resources\\Products\\double_black_WpsKqkG6piIghj0QMDW9lJnuzZnpNLRnjiaaOXMt.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Dubic Malt",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/nwUFwF5eflzfw4gVuqQ6bUpDWV2iasIhoDgdfJt7.jpg",
+        "LocalImagePath":  "Resources\\Products\\dubic_malt_nwUFwF5eflzfw4gVuqQ6bUpDWV2iasIhoDgdfJt7.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Dudu Milk",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/NGMHumIsUUTvVj1bgYnFg2PF6DVBhVF8sSxhSAqI.jpg",
+        "LocalImagePath":  "Resources\\Products\\dudu_milk_NGMHumIsUUTvVj1bgYnFg2PF6DVBhVF8sSxhSAqI.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Dudu yoghurt",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/F05bcxBYYzUBXEAt2W6mcn7rPwtfHStD8tT2JI3F.webp",
+        "LocalImagePath":  "Resources\\Products\\dudu_yoghurt_F05bcxBYYzUBXEAt2W6mcn7rPwtfHStD8tT2JI3F.webp"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Exotic",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/uFAQ3kN7TqqJrLeKLzzTKq5WHcEnnLh1S66dqzs1.jpg",
+        "LocalImagePath":  "Resources\\Products\\exotic_uFAQ3kN7TqqJrLeKLzzTKq5WHcEnnLh1S66dqzs1.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Fanta",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/NSqgrBmLrYQM6pI1EMwO6vgUqfW7LBf2ecv9ghQY.jpg",
+        "LocalImagePath":  "Resources\\Products\\fanta_NSqgrBmLrYQM6pI1EMwO6vgUqfW7LBf2ecv9ghQY.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Farouz",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/JcmOjrsji9cRVBUkOTIFEq1lkdMAFtqwXVXJD5N8.jpg",
+        "LocalImagePath":  "Resources\\Products\\farouz_JcmOjrsji9cRVBUkOTIFEq1lkdMAFtqwXVXJD5N8.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Flavoured Gordon",
+        "Price":  13000,
+        "PriceRaw":  "₦13,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/D6VoC1qA0D6LhBNaoe2I6u2SF35MbGSSH1aYk8Sb.jpg",
+        "LocalImagePath":  "Resources\\Products\\flavoured_gordon_D6VoC1qA0D6LhBNaoe2I6u2SF35MbGSSH1aYk8Sb.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Flying fish",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/HaXG8rViqJxaVDQXONBHFeIv3lDL83xeWiVLswpf.jpg",
+        "LocalImagePath":  "Resources\\Products\\flying_fish_HaXG8rViqJxaVDQXONBHFeIv3lDL83xeWiVLswpf.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Four Cousins",
+        "Price":  15000,
+        "PriceRaw":  "₦15,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/XfrWLyg6kst4Wb8qfRRhidJdM45OPxSqJ1TO8jIR.jpg",
+        "LocalImagePath":  "Resources\\Products\\four_cousins_XfrWLyg6kst4Wb8qfRRhidJdM45OPxSqJ1TO8jIR.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Goldberg",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/SjvyH5OCMCwuhlmaJhctCesvPhVmWijkXvJj9PbF.jpg",
+        "LocalImagePath":  "Resources\\Products\\goldberg_SjvyH5OCMCwuhlmaJhctCesvPhVmWijkXvJj9PbF.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Guiness Malt",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/lHsNltPWrhDJTwEkyPl6yT8GcfgEkn8Hp0QK2hz4.jpg",
+        "LocalImagePath":  "Resources\\Products\\guiness_malt_lHsNltPWrhDJTwEkyPl6yT8GcfgEkn8Hp0QK2hz4.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Guinness Stout",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/DbMNDh9kFCpsfrfphcq1GQehD8p2mqu9TG3Y2Vhd.jpg",
+        "LocalImagePath":  "Resources\\Products\\guinness_stout_DbMNDh9kFCpsfrfphcq1GQehD8p2mqu9TG3Y2Vhd.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Heineken",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/KstKqPWKXl4O8V7lMHH8SLsXIMcIEOHhlgxEFWY5.jpg",
+        "LocalImagePath":  "Resources\\Products\\heineken_KstKqPWKXl4O8V7lMHH8SLsXIMcIEOHhlgxEFWY5.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Hennessey VSOP",
+        "Price":  130000,
+        "PriceRaw":  "₦130,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/ggWC9qJegXQZCmZdtp6xknpT5Gwc2vGCVD8HmdJP.jpg",
+        "LocalImagePath":  "Resources\\Products\\hennessey_vsop_ggWC9qJegXQZCmZdtp6xknpT5Gwc2vGCVD8HmdJP.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Hennessy Vs",
+        "Price":  90000,
+        "PriceRaw":  "₦90,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/B3z7kpr49GZu5nIcgL98zf8HZlATrD1lzpyLe6Ga.jpg",
+        "LocalImagePath":  "Resources\\Products\\hennessy_vs_B3z7kpr49GZu5nIcgL98zf8HZlATrD1lzpyLe6Ga.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Hollandia",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/OmgIkf3950MOwPOvStCFIJ5URtLk539q85AU0uUR.jpg",
+        "LocalImagePath":  "Resources\\Products\\hollandia_OmgIkf3950MOwPOvStCFIJ5URtLk539q85AU0uUR.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Jack Daniel",
+        "Price":  50000,
+        "PriceRaw":  "₦50,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/FNqzOO4DkJ3ck1Y8SKv9tNF5C9InXmGuFZrtW7Dz.jpg",
+        "LocalImagePath":  "Resources\\Products\\jack_daniel_FNqzOO4DkJ3ck1Y8SKv9tNF5C9InXmGuFZrtW7Dz.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Jameson Black",
+        "Price":  60000,
+        "PriceRaw":  "₦60,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/bnGrZPRUjGySvpBU0bQ9n40aAI07NizBEmppfwYK.jpg",
+        "LocalImagePath":  "Resources\\Products\\jameson_black_bnGrZPRUjGySvpBU0bQ9n40aAI07NizBEmppfwYK.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Jameson Green",
+        "Price":  35000,
+        "PriceRaw":  "₦35,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/GpcCkKDRFFj6UYRD5xNTmOF8phg9DGbiHkcW36Xf.jpg",
+        "LocalImagePath":  "Resources\\Products\\jameson_green_GpcCkKDRFFj6UYRD5xNTmOF8phg9DGbiHkcW36Xf.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Lacoco",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/kbfoh0fHWPMsIuX7GXqaEAuLhRgZ3fp9hY4WMl98.jpg",
+        "LocalImagePath":  "Resources\\Products\\lacoco_kbfoh0fHWPMsIuX7GXqaEAuLhRgZ3fp9hY4WMl98.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Martel Vs",
+        "Price":  80000,
+        "PriceRaw":  "₦80,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/P45JeRdAy3WR8sOB2kvJ1Tc0YyUI6PkSqFtXZryt.jpg",
+        "LocalImagePath":  "Resources\\Products\\martel_vs_P45JeRdAy3WR8sOB2kvJ1Tc0YyUI6PkSqFtXZryt.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Martel VSOP",
+        "Price":  130000,
+        "PriceRaw":  "₦130,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/lOJMyPHTM07M8zEIHS2uzkSnUUIGlWFYccCD0AGd.jpg",
+        "LocalImagePath":  "Resources\\Products\\martel_vsop_lOJMyPHTM07M8zEIHS2uzkSnUUIGlWFYccCD0AGd.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Martini Rose",
+        "Price":  20000,
+        "PriceRaw":  "₦20,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/j0EyTl14wdTuwKMn2sPseuhDcCEkn4LG9TX690ty.jpg",
+        "LocalImagePath":  "Resources\\Products\\martini_rose_j0EyTl14wdTuwKMn2sPseuhDcCEkn4LG9TX690ty.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Monster",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/1Z4usRl8KPlOlcSbcXYqCnyYC8mmUSGqyp7PqbTY.jpg",
+        "LocalImagePath":  "Resources\\Products\\monster_1Z4usRl8KPlOlcSbcXYqCnyYC8mmUSGqyp7PqbTY.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Odogwu Bitter",
+        "Price":  1500,
+        "PriceRaw":  "₦1,500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/9Sn8luMN5vCnJ3aysUz9PDkMOSdtDGOB8ynTNeUu.jpg",
+        "LocalImagePath":  "Resources\\Products\\odogwu_bitter_9Sn8luMN5vCnJ3aysUz9PDkMOSdtDGOB8ynTNeUu.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Olmeca Tequila",
+        "Price":  50000,
+        "PriceRaw":  "₦50,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/AfW9u1HWKgRsAepATmTH6zIDLxg48MwZO3ZUGJA4.jpg",
+        "LocalImagePath":  "Resources\\Products\\olmeca_tequila_AfW9u1HWKgRsAepATmTH6zIDLxg48MwZO3ZUGJA4.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Origin Bitters",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/SAO6sTma0AmU6HuXN8uBfdnyHx1xM4YW0Clrqn5H.jpg",
+        "LocalImagePath":  "Resources\\Products\\origin_bitters_SAO6sTma0AmU6HuXN8uBfdnyHx1xM4YW0Clrqn5H.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Parfait",
+        "Price":  5000,
+        "PriceRaw":  "₦5,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/TUzIv1VGR70UUTXAuF7PNqEBexbLLzRtGXV5y1Gc.jpg",
+        "LocalImagePath":  "Resources\\Products\\parfait_TUzIv1VGR70UUTXAuF7PNqEBexbLLzRtGXV5y1Gc.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Predator",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/ZjvARKpDKlGFFttio0ePAHMTI44rijUAawpjpwwh.jpg",
+        "LocalImagePath":  "Resources\\Products\\predator_ZjvARKpDKlGFFttio0ePAHMTI44rijUAawpjpwwh.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Pure Heaven",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/LBLP2oGTqdRKzLug0ewkWTp02fR5ZMFO1nBptPX5.jpg",
+        "LocalImagePath":  "Resources\\Products\\pure_heaven_LBLP2oGTqdRKzLug0ewkWTp02fR5ZMFO1nBptPX5.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Red Label",
+        "Price":  30000,
+        "PriceRaw":  "₦30,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/QpLEfqwxaEkVfRmNrJ0x7re2tuU3oPgsw9o2o3ae.jpg",
+        "LocalImagePath":  "Resources\\Products\\red_label_QpLEfqwxaEkVfRmNrJ0x7re2tuU3oPgsw9o2o3ae.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Regular Shisha",
+        "Price":  7000,
+        "PriceRaw":  "₦7,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/42loXudp4au2hftzo4cAHJRKveUwJ96ypZZ8nrVh.jpg",
+        "LocalImagePath":  "Resources\\Products\\regular_shisha_42loXudp4au2hftzo4cAHJRKveUwJ96ypZZ8nrVh.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Shots",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/ZUkGuZsP00hTcyaxqlFPUcBuMMac7MXYSaG4GNVi.jpg",
+        "LocalImagePath":  "Resources\\Products\\shots_ZUkGuZsP00hTcyaxqlFPUcBuMMac7MXYSaG4GNVi.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Small extra coal",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/vCGeDbbsgiUYStxIfFpgOQshrAKf4LcZ5Pfw8iMf.jpg",
+        "LocalImagePath":  "Resources\\Products\\small_extra_coal_vCGeDbbsgiUYStxIfFpgOQshrAKf4LcZ5Pfw8iMf.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Small Gordons",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/7LHknAIyuXhIwhm3lTSokLQ5TLh8FKxpNm7BqNVI.jpg",
+        "LocalImagePath":  "Resources\\Products\\small_gordons_7LHknAIyuXhIwhm3lTSokLQ5TLh8FKxpNm7BqNVI.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Small Milk Shake",
+        "Price":  5000,
+        "PriceRaw":  "₦5,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/Y8eKjuwyzvqL5HI1JMv3Nio6nrpofnVQwt4DO5Ah.jpg",
+        "LocalImagePath":  "Resources\\Products\\small_milk_shake_Y8eKjuwyzvqL5HI1JMv3Nio6nrpofnVQwt4DO5Ah.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Small Vodka",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/XWpnWDrjTm318myOtMQCHLq5JGju7VJnNJEHz0ij.jpg",
+        "LocalImagePath":  "Resources\\Products\\small_vodka_XWpnWDrjTm318myOtMQCHLq5JGju7VJnNJEHz0ij.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Spanish Fly",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/3bZgg2z1mQd76EUdpClIpjewoHL1bZCVcyRnSJ6f.jpg",
+        "LocalImagePath":  "Resources\\Products\\spanish_fly_3bZgg2z1mQd76EUdpClIpjewoHL1bZCVcyRnSJ6f.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Special shisha",
+        "Price":  15000,
+        "PriceRaw":  "₦15,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/CyqQQ8nFRNIEew7cJuLiI5QomDwQ46xCQEeNj9FD.jpg",
+        "LocalImagePath":  "Resources\\Products\\special_shisha_CyqQQ8nFRNIEew7cJuLiI5QomDwQ46xCQEeNj9FD.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Teem Lemon",
+        "Price":  1000,
+        "PriceRaw":  "₦1,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/8cDjh4m1yeV50HV5ShE4BeQZBVj98H2qfkyigqDX.jpg",
+        "LocalImagePath":  "Resources\\Products\\teem_lemon_8cDjh4m1yeV50HV5ShE4BeQZBVj98H2qfkyigqDX.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "V-Smartic",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/aJxelYHHFtPIDc9xzV0EwU8J68hyLoi7HiLGvYcN.jpg",
+        "LocalImagePath":  "Resources\\Products\\v_smartic_aJxelYHHFtPIDc9xzV0EwU8J68hyLoi7HiLGvYcN.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Valleta",
+        "Price":  2000,
+        "PriceRaw":  "₦2,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/jPivc5FQWKVrnCk6ErPJoAHmaE8Aa7LI2ija6dgi.jpg",
+        "LocalImagePath":  "Resources\\Products\\valleta_jPivc5FQWKVrnCk6ErPJoAHmaE8Aa7LI2ija6dgi.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Vital milk",
+        "Price":  3000,
+        "PriceRaw":  "₦3,000",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/vGcL5ZR8TlCLST93JatvLuquCaymKszvKkYGFgDK.jpg",
+        "LocalImagePath":  "Resources\\Products\\vital_milk_vGcL5ZR8TlCLST93JatvLuquCaymKszvKkYGFgDK.jpg"
+    },
+    {
+        "Category":  "Tama\u0027s Lounge",
+        "Title":  "Water",
+        "Price":  500,
+        "PriceRaw":  "₦500",
+        "ImageUrl":  "https://tamaspalacespot.com/storage/menu-items/2WbfZigV7SPgqb9S0TdHrewios9l7gwtOBOtPnzU.jpg",
+        "LocalImagePath":  "Resources\\Products\\water_2WbfZigV7SPgqb9S0TdHrewios9l7gwtOBOtPnzU.jpg"
+    }
+]

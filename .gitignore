@@ -1,0 +1,35 @@
+# .NET / Visual Studio
+bin/
+obj/
+publish/
+dist/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+
+# Build / Installer outputs
+TamasLounge_Setup.exe
+*.exe
+
+# Local runtime database (keep default_restaurant.db)
+restaurant.db
+restaurant.db-shm
+restaurant.db-wal
+
+# Node / Web POS
+node_modules/
+.env
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

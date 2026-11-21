@@ -1,0 +1,22 @@
+<Window x:Class="RestaurantManager.Views.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome" 
+        Height="400" Width="450"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True">
+
+    <Grid Background="Transparent">
+        <!-- Pure animated GIF: no background window, no box, no text, nothing else -->
+        <Image x:Name="SplashGifImage" 
+               Source="/Resources/Tamas_splash.gif"
+               Width="435" Height="387" 
+               Stretch="Uniform" 
+               HorizontalAlignment="Center" 
+               VerticalAlignment="Center"/>
+    </Grid>
+</Window>

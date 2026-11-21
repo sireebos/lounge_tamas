@@ -1,0 +1,70 @@
+<Window x:Class="RestaurantManager.Views.StockAdjustmentDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Adjust Stock" Height="450" Width="440"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent">
+
+    <Border CornerRadius="22" Background="#ffffff" Margin="15" BorderBrush="#e2e8f0" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="30" ShadowDepth="4" Color="#000000" Opacity="0.2"/>
+        </Border.Effect>
+
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,16" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Button DockPanel.Dock="Right" Content="✕" Width="26" Height="26" Background="Transparent" 
+                        BorderThickness="0" Foreground="#94a3b8" FontSize="14" Cursor="Hand" Click="CancelBtn_Click"/>
+                <StackPanel>
+                    <TextBlock x:Name="DialogTitleText" Text="Record Stock Intake" FontSize="18" FontWeight="Bold" Foreground="#0f172a"/>
+                    <TextBlock x:Name="DialogSubtitleText" Text="Select product to add inventory units" FontSize="11" Foreground="#64748b" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Form Body -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="Both">
+                <StackPanel VerticalAlignment="Center" Margin="0,4">
+                    <!-- Select Item -->
+                    <TextBlock Text="SELECT INVENTORY ITEM" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="2,0,0,6"/>
+                    <ComboBox x:Name="ItemComboBox" Height="40" FontSize="12" VerticalContentAlignment="Center" 
+                              DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,0,14" SelectionChanged="ItemComboBox_SelectionChanged"
+                              PreviewKeyDown="Input_KeyDown"/>
+
+                    <TextBlock x:Name="CurrentStockLabel" Text="Current Stock: 0" FontSize="11" Foreground="#64748b" Margin="4,0,0,10"/>
+
+                    <!-- Quantity -->
+                    <TextBlock Text="QUANTITY" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="2,0,0,6"/>
+                    <TextBox x:Name="QuantityInput" Style="{StaticResource PillTextBox}" Text="1" Height="40" Margin="0,0,0,14"
+                             PreviewKeyDown="Input_KeyDown"/>
+
+                    <!-- Reason / Notes -->
+                    <TextBlock Text="REASON / AUDIT NOTE" FontSize="10" FontWeight="Bold" Foreground="#64748b" Margin="2,0,0,6"/>
+                    <TextBox x:Name="ReasonInput" Style="{StaticResource PillTextBox}" Text="Fresh stock delivery intake" Height="40"
+                             PreviewKeyDown="Input_KeyDown"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Action Buttons -->
+            <Grid Grid.Row="2" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.3*"/>
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Content="Cancel" Click="CancelBtn_Click"
+                        Style="{StaticResource PillOutlineButton}" Height="44" Margin="0,0,8,0"/>
+
+                <Button x:Name="ConfirmBtn" Grid.Column="1" Content="✓ Save Adjustment" Click="ConfirmBtn_Click"
+                        Style="{StaticResource PillPrimaryButton}" Height="44" FontSize="13" FontWeight="Bold"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
