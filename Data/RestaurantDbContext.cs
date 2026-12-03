@@ -300,6 +300,30 @@ namespace RestaurantManager.Data
             modelBuilder.Entity<OrderItem>()
                 .Ignore(oi => oi.MenuItem);
 
+            modelBuilder.Entity<InventoryItem>()
+                .HasOne(i => i.CategoryNav)
+                .WithMany()
+                .HasForeignKey(i => i.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<MenuItem>()
+                .HasOne(m => m.CategoryNav)
+                .WithMany()
+                .HasForeignKey(m => m.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<MenuItem>()
+                .HasOne(m => m.InventoryItem)
+                .WithMany()
+                .HasForeignKey(m => m.InventoryItemId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<InventoryLog>()
+                .HasOne(l => l.Item)
+                .WithMany()
+                .HasForeignKey(l => l.ItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             // Indexes for fast waiter daily reporting & order lookup
             modelBuilder.Entity<Order>()
                 .HasIndex(o => o.OrderNumber)

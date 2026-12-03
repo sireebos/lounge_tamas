@@ -70,7 +70,7 @@ namespace RestaurantManager.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to generate daily stock reconciliation: {ex.Message}", "Stock Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to generate daily stock reconciliation: {ExceptionHelper.FormatDetailedMessage(ex)}", "Stock Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -96,7 +96,7 @@ namespace RestaurantManager.Views
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, "Adjustment Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(ExceptionHelper.FormatDetailedMessage(ex), "Adjustment Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -115,7 +115,7 @@ namespace RestaurantManager.Views
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, "Adjustment Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(ExceptionHelper.FormatDetailedMessage(ex), "Adjustment Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -131,7 +131,7 @@ namespace RestaurantManager.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error saving day-end snapshot: {ex.Message}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Error saving day-end snapshot: {ExceptionHelper.FormatDetailedMessage(ex)}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

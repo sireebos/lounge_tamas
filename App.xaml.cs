@@ -1156,6 +1156,12 @@ public partial class App : Application
             EnsureColumn(DbContext, "OrderItems", "Notes", "TEXT");
             EnsureColumn(DbContext, "OrderItems", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
 
+            EnsureColumn(DbContext, "InventoryLogs", "ItemId", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "InventoryLogs", "QuantityChange", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "InventoryLogs", "Reason", "TEXT");
+            EnsureColumn(DbContext, "InventoryLogs", "UserId", "INTEGER");
+            EnsureColumn(DbContext, "InventoryLogs", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+
             EnsureColumn(DbContext, "DailyStockSnapshots", "Date", "TEXT NOT NULL DEFAULT '0001-01-01'");
             EnsureColumn(DbContext, "DailyStockSnapshots", "ItemName", "TEXT NOT NULL DEFAULT ''");
             EnsureColumn(DbContext, "DailyStockSnapshots", "OpeningStock", "INTEGER NOT NULL DEFAULT 0");
@@ -1169,6 +1175,15 @@ public partial class App : Application
             EnsureColumn(DbContext, "DailyStockSnapshots", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
 
             // Auto-heal any legacy NULL values in isolated per-table batches (one table failure cannot abort another)
+            SafeExecuteSql(DbContext, @"
+                UPDATE InventoryItems SET CategoryId = NULL WHERE CategoryId IS NOT NULL AND (CategoryId <= 0 OR CategoryId NOT IN (SELECT Id FROM Categories));
+                UPDATE MenuItems SET CategoryId = NULL WHERE CategoryId IS NOT NULL AND (CategoryId <= 0 OR CategoryId NOT IN (SELECT Id FROM Categories));
+                UPDATE MenuItems SET InventoryItemId = NULL WHERE InventoryItemId IS NOT NULL AND (InventoryItemId <= 0 OR InventoryItemId NOT IN (SELECT Id FROM InventoryItems));
+                UPDATE OrderItems SET InventoryItemId = NULL WHERE InventoryItemId IS NOT NULL AND (InventoryItemId <= 0 OR InventoryItemId NOT IN (SELECT Id FROM InventoryItems));
+                UPDATE Orders SET UserId = NULL WHERE UserId IS NOT NULL AND (UserId <= 0 OR UserId NOT IN (SELECT Id FROM Users));
+                UPDATE Orders SET WaiterId = NULL WHERE WaiterId IS NOT NULL AND (WaiterId <= 0 OR WaiterId NOT IN (SELECT Id FROM Waiters));
+                DELETE FROM InventoryLogs WHERE ItemId <= 0 OR ItemId NOT IN (SELECT Id FROM InventoryItems);", "Orphaned foreign key healing");
+
             SafeExecuteSql(DbContext, @"
                 UPDATE Orders SET UpdatedAt = COALESCE(UpdatedAt, CreatedAt, datetime('now')) WHERE UpdatedAt IS NULL;
                 UPDATE Orders SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
@@ -1850,8 +1865,66 @@ public partial class App : Application
 
             Console.WriteLine("PASS (GitHub Releases API, exact version guard, version.json & URL migration verified)");
 
+            Console.Write("[TEST 16] Testing FK-safe inventory delete, restock & stale FK sanitization... ");
+            var fkTestItem = await InventoryService!.CreateItemAsync(new InventoryItem
+            {
+                Name = "__FK_TEST_ITEM__",
+                Category = "Drinks",
+                CategoryId = 999999, // Invalid CategoryId must sanitize to NULL
+                Quantity = 10,
+                CostPrice = 500m
+            });
+            if (fkTestItem.CategoryId != null)
+                throw new Exception("Invalid CategoryId was not sanitized to NULL on CreateItemAsync.");
+
+            await InventoryService.UpdateQuantityAsync(fkTestItem.Id, 15);
+
+            MenuItem fkTestMenu;
+            await using (var mdb = new RestaurantDbContext())
+            {
+                fkTestMenu = new MenuItem
+                {
+                    Name = "__FK_TEST_MENU__",
+                    Category = "Drinks",
+                    Price = 500m,
+                    InventoryItemId = fkTestItem.Id
+                };
+                mdb.MenuItems.Add(fkTestMenu);
+                await mdb.SaveChangesAsync();
+            }
+
+            var fkTestOrder = await OrderService!.CreateOrderAsync(new Order
+            {
+                OrderNumber = $"FK-{Guid.NewGuid():N}".Substring(0, 12),
+                UserId = 0, // Invalid 0 FK must sanitize to NULL
+                WaiterId = 0, // Invalid 0 FK must sanitize to NULL
+                WaiterName = "Test Waiter",
+                Status = "completed",
+                PaymentMethod = "cash",
+                Total = 500m,
+                Items = new List<OrderItem>
+                {
+                    new OrderItem { InventoryItemId = fkTestItem.Id, Quantity = 1, Price = 500m }
+                }
+            });
+
+            // Deleting an item referenced by InventoryLogs, MenuItems, and OrderItems must succeed cleanly
+            await InventoryService.DeleteItemAsync(fkTestItem.Id);
+
+            await OrderService.DeleteOrderAsync(fkTestOrder.Id);
+            await using (var cleanDb = new RestaurantDbContext())
+            {
+                var leftoverMenu = await cleanDb.MenuItems.FindAsync(fkTestMenu.Id);
+                if (leftoverMenu != null)
+                {
+                    cleanDb.MenuItems.Remove(leftoverMenu);
+                    await cleanDb.SaveChangesAsync();
+                }
+            }
+            Console.WriteLine("PASS (FK references unlinked safely on delete & invalid FKs sanitized)");
+
             Console.WriteLine("==================================================================");
-            Console.WriteLine("ALL 15 VERIFICATION CHECKS PASSED PERFECTLY!");
+            Console.WriteLine("ALL 16 VERIFICATION CHECKS PASSED PERFECTLY!");
             Console.WriteLine("==================================================================");
         }
         catch (Exception ex)

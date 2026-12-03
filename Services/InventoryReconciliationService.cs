@@ -167,19 +167,28 @@ namespace RestaurantManager.Services
         {
             var snapshots = await GenerateDailyStockReportAsync(date);
             await using var db = await _dbFactory.CreateDbContextAsync();
-
-            // Remove existing snapshot for this day if any
-            var existing = await db.DailyStockSnapshots
-                .Where(s => s.Date.Date == date.Date)
-                .ToListAsync();
-
-            if (existing.Any())
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                db.DailyStockSnapshots.RemoveRange(existing);
-            }
+                // Remove existing snapshot for this day if any
+                var existing = await db.DailyStockSnapshots
+                    .Where(s => s.Date.Date == date.Date)
+                    .ToListAsync();
 
-            db.DailyStockSnapshots.AddRange(snapshots);
-            await db.SaveChangesAsync();
+                if (existing.Any())
+                {
+                    db.DailyStockSnapshots.RemoveRange(existing);
+                }
+
+                db.DailyStockSnapshots.AddRange(snapshots);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         }
     }
 }

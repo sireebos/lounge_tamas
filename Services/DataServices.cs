@@ -8,6 +8,30 @@ using RestaurantManager.Models;
 
 namespace RestaurantManager.Services;
 
+public static class ExceptionHelper
+{
+    public static string FormatDetailedMessage(Exception ex)
+    {
+        if (ex == null) return "Unknown error";
+
+        var messages = new List<string>();
+        for (Exception? current = ex; current != null; current = current.InnerException)
+        {
+            var msg = current.Message?.Trim();
+            if (string.IsNullOrWhiteSpace(msg)) continue;
+            if (current.InnerException != null &&
+                msg.Contains("See the inner exception for details", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (!messages.Contains(msg, StringComparer.Ordinal))
+                messages.Add(msg);
+        }
+
+        return messages.Count > 0 ? string.Join(" — ", messages) : ex.Message;
+    }
+}
+
 internal static class JsonHelper
 {
     private static readonly System.Text.Json.JsonSerializerOptions _jsonOptions = new()
@@ -148,6 +172,33 @@ public class OrderService : IOrderService
         return uniqueCandidate;
     }
 
+    private static async Task SanitizeOrderForeignKeysAsync(RestaurantDbContext db, Order order)
+    {
+        if (order.UserId.HasValue)
+        {
+            if (order.UserId.Value <= 0 || !await db.Users.AnyAsync(u => u.Id == order.UserId.Value))
+                order.UserId = null;
+        }
+
+        if (order.WaiterId.HasValue)
+        {
+            if (order.WaiterId.Value <= 0 || !await db.Waiters.AnyAsync(w => w.Id == order.WaiterId.Value))
+                order.WaiterId = null;
+        }
+
+        if (order.Items != null)
+        {
+            foreach (var it in order.Items)
+            {
+                if (it.InventoryItemId.HasValue)
+                {
+                    if (it.InventoryItemId.Value <= 0 || !await db.InventoryItems.AnyAsync(i => i.Id == it.InventoryItemId.Value))
+                        it.InventoryItemId = null;
+                }
+            }
+        }
+    }
+
     public async Task<Order> CreateOrderAsync(Order order)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
@@ -166,6 +217,7 @@ public class OrderService : IOrderService
                 }
             }
 
+            await SanitizeOrderForeignKeysAsync(db, order);
             order.OrderNumber = await EnsureUniqueOrderNumberAsync(db, order.OrderNumber);
 
             // Deduct stock if order is completed
@@ -320,6 +372,7 @@ public class OrderService : IOrderService
                 }
             }
 
+            await SanitizeOrderForeignKeysAsync(db, existing);
             await db.SaveChangesAsync();
 
             try
@@ -351,20 +404,39 @@ public class OrderService : IOrderService
     public async Task DeleteOrderAsync(int id)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
-        var order = await db.Orders.FindAsync(id);
+        var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
         if (order != null)
         {
             await using var tx = await db.Database.BeginTransactionAsync();
-            db.Orders.Remove(order);
-
-            db.SyncLogs.Add(new SyncLog
+            try
             {
-                EntityType = "orders",
-                EntityId = id,
-                Action = "delete"
-            });
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
+                if (order.Items.Count > 0)
+                    db.OrderItems.RemoveRange(order.Items);
+                db.Orders.Remove(order);
+                await db.SaveChangesAsync();
+
+                try
+                {
+                    db.SyncLogs.Add(new SyncLog
+                    {
+                        EntityType = "orders",
+                        EntityId = id,
+                        Action = "delete"
+                    });
+                    await db.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    App.Logger?.LogWarning(ex, "SyncLog write skipped for deleted order {Id}", id);
+                }
+
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         }
     }
 
@@ -581,38 +653,80 @@ public class InventoryService : IInventoryService
         return await db.InventoryItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id);
     }
 
+    internal static async Task CleanupInventoryItemReferencesAsync(RestaurantDbContext db, IReadOnlyCollection<int> itemIds)
+    {
+        if (itemIds == null || itemIds.Count == 0) return;
+
+        var linkedMenus = await db.MenuItems
+            .Where(m => m.InventoryItemId.HasValue && itemIds.Contains(m.InventoryItemId.Value))
+            .ToListAsync();
+        foreach (var menu in linkedMenus)
+            menu.InventoryItemId = null;
+
+        var linkedOrderItems = await db.OrderItems
+            .Where(oi => oi.InventoryItemId.HasValue && itemIds.Contains(oi.InventoryItemId.Value))
+            .ToListAsync();
+        foreach (var oi in linkedOrderItems)
+            oi.InventoryItemId = null;
+
+        var logs = await db.InventoryLogs
+            .Where(l => itemIds.Contains(l.ItemId))
+            .ToListAsync();
+        if (logs.Count > 0)
+            db.InventoryLogs.RemoveRange(logs);
+
+        if (linkedMenus.Count > 0 || linkedOrderItems.Count > 0 || logs.Count > 0)
+            await db.SaveChangesAsync();
+    }
+
+    private static async Task SanitizeInventoryCategoryAsync(RestaurantDbContext db, InventoryItem item)
+    {
+        if (item.CategoryNav != null && item.CategoryNav.Id > 0)
+            item.CategoryId = item.CategoryNav.Id;
+        item.CategoryNav = null;
+
+        if (item.CategoryId.HasValue)
+        {
+            if (item.CategoryId.Value <= 0 || !await db.Categories.AnyAsync(c => c.Id == item.CategoryId.Value))
+                item.CategoryId = null;
+        }
+    }
+
     public async Task<InventoryItem> CreateItemAsync(InventoryItem item)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-
-        if (item.CategoryNav != null && item.CategoryNav.Id > 0)
-        {
-            item.CategoryId = item.CategoryNav.Id;
-            item.CategoryNav = null;
-        }
-
-        db.InventoryItems.Add(item);
-        await db.SaveChangesAsync();
-
         try
         {
-            db.SyncLogs.Add(new SyncLog
-            {
-                EntityType = "inventory_items",
-                EntityId = item.Id,
-                Action = "create",
-                Data = JsonHelper.SafeSerialize(item)
-            });
-            await db.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            App.Logger?.LogWarning(ex, "SyncLog write skipped for created item {Id}", item.Id);
-        }
+            await SanitizeInventoryCategoryAsync(db, item);
 
-        await tx.CommitAsync();
-        return item;
+            db.InventoryItems.Add(item);
+            await db.SaveChangesAsync();
+
+            try
+            {
+                db.SyncLogs.Add(new SyncLog
+                {
+                    EntityType = "inventory_items",
+                    EntityId = item.Id,
+                    Action = "create",
+                    Data = JsonHelper.SafeSerialize(item)
+                });
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                App.Logger?.LogWarning(ex, "SyncLog write skipped for created item {Id}", item.Id);
+            }
+
+            await tx.CommitAsync();
+            return item;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<InventoryItem> UpdateItemAsync(InventoryItem item)
@@ -622,46 +736,59 @@ public class InventoryService : IInventoryService
         if (existing == null) throw new InvalidOperationException("Item not found");
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        existing.Name = item.Name;
-        existing.Description = item.Description;
-        existing.Category = item.Category;
-        existing.SubCategory = item.SubCategory;
-        existing.Unit = item.Unit;
-        existing.CostPrice = item.CostPrice;
-        existing.MinLevel = item.MinLevel;
-        existing.ReorderQuantity = item.ReorderQuantity;
-        existing.Quantity = item.Quantity;
-        existing.ImagePath = item.ImagePath;
-        existing.ImageEmoji = item.ImageEmoji;
-        existing.UpdatedAt = DateTime.Now;
-
-        // Also synchronize ImagePath to corresponding MenuItem if linked
-        var linkedMenu = await db.MenuItems.FirstOrDefaultAsync(m => m.InventoryItemId == item.Id || m.Name == item.Name);
-        if (linkedMenu != null)
-        {
-            linkedMenu.ImagePath = item.ImagePath;
-            linkedMenu.ImageEmoji = item.ImageEmoji;
-        }
-        await db.SaveChangesAsync();
-
         try
         {
-            db.SyncLogs.Add(new SyncLog
+            existing.Name = item.Name;
+            existing.Description = item.Description;
+            existing.Category = item.Category;
+            existing.SubCategory = item.SubCategory;
+            existing.Unit = item.Unit;
+            existing.CostPrice = item.CostPrice;
+            existing.MinLevel = item.MinLevel;
+            existing.ReorderQuantity = item.ReorderQuantity;
+            existing.Quantity = item.Quantity;
+            existing.ImagePath = item.ImagePath;
+            existing.ImageEmoji = item.ImageEmoji;
+            existing.UpdatedAt = DateTime.Now;
+            if (existing.CategoryId.HasValue &&
+                (existing.CategoryId.Value <= 0 || !await db.Categories.AnyAsync(c => c.Id == existing.CategoryId.Value)))
             {
-                EntityType = "inventory_items",
-                EntityId = item.Id,
-                Action = "update",
-                Data = JsonHelper.SafeSerialize(existing)
-            });
-            await db.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            App.Logger?.LogWarning(ex, "SyncLog write skipped for updated item {Id}", item.Id);
-        }
+                existing.CategoryId = null;
+            }
 
-        await tx.CommitAsync();
-        return existing;
+            // Also synchronize ImagePath to corresponding MenuItem if linked
+            var linkedMenu = await db.MenuItems.FirstOrDefaultAsync(m => m.InventoryItemId == item.Id || m.Name == item.Name);
+            if (linkedMenu != null)
+            {
+                linkedMenu.ImagePath = item.ImagePath;
+                linkedMenu.ImageEmoji = item.ImageEmoji;
+            }
+            await db.SaveChangesAsync();
+
+            try
+            {
+                db.SyncLogs.Add(new SyncLog
+                {
+                    EntityType = "inventory_items",
+                    EntityId = item.Id,
+                    Action = "update",
+                    Data = JsonHelper.SafeSerialize(existing)
+                });
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                App.Logger?.LogWarning(ex, "SyncLog write skipped for updated item {Id}", item.Id);
+            }
+
+            await tx.CommitAsync();
+            return existing;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task DeleteItemAsync(int id)
@@ -671,25 +798,34 @@ public class InventoryService : IInventoryService
         if (item != null)
         {
             await using var tx = await db.Database.BeginTransactionAsync();
-            db.InventoryItems.Remove(item);
-            await db.SaveChangesAsync();
-
             try
             {
-                db.SyncLogs.Add(new SyncLog
-                {
-                    EntityType = "inventory_items",
-                    EntityId = id,
-                    Action = "delete"
-                });
+                await CleanupInventoryItemReferencesAsync(db, new[] { id });
+                db.InventoryItems.Remove(item);
                 await db.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                App.Logger?.LogWarning(ex, "SyncLog write skipped for deleted item {Id}", id);
-            }
 
-            await tx.CommitAsync();
+                try
+                {
+                    db.SyncLogs.Add(new SyncLog
+                    {
+                        EntityType = "inventory_items",
+                        EntityId = id,
+                        Action = "delete"
+                    });
+                    await db.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    App.Logger?.LogWarning(ex, "SyncLog write skipped for deleted item {Id}", id);
+                }
+
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         }
     }
 
@@ -712,44 +848,58 @@ public class InventoryService : IInventoryService
         if (item == null) throw new InvalidOperationException("Item not found");
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var oldQuantity = item.Quantity;
-        item.Quantity = quantity;
-        item.UpdatedAt = DateTime.Now;
-
         try
         {
-            db.InventoryLogs.Add(new InventoryLog
+            var oldQuantity = item.Quantity;
+            item.Quantity = quantity;
+            item.UpdatedAt = DateTime.Now;
+            if (item.CategoryId.HasValue &&
+                (item.CategoryId.Value <= 0 || !await db.Categories.AnyAsync(c => c.Id == item.CategoryId.Value)))
             {
-                ItemId = itemId,
-                QuantityChange = quantity - oldQuantity,
-                Reason = "Manual adjustment"
-            });
-        }
-        catch (Exception ex)
-        {
-            App.Logger?.LogWarning(ex, "InventoryLog write skipped for itemId {ItemId}", itemId);
-        }
+                item.CategoryId = null;
+            }
 
-        await db.SaveChangesAsync();
-
-        try
-        {
-            db.SyncLogs.Add(new SyncLog
-            {
-                EntityType = "inventory_items",
-                EntityId = itemId,
-                Action = "update",
-                Data = JsonHelper.SafeSerialize(item)
-            });
             await db.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            App.Logger?.LogWarning(ex, "SyncLog write skipped for restocked itemId {ItemId}", itemId);
-        }
 
-        await tx.CommitAsync();
-        return item;
+            try
+            {
+                db.InventoryLogs.Add(new InventoryLog
+                {
+                    ItemId = itemId,
+                    QuantityChange = quantity - oldQuantity,
+                    Reason = "Manual adjustment"
+                });
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                App.Logger?.LogWarning(ex, "InventoryLog write skipped for itemId {ItemId}", itemId);
+            }
+
+            try
+            {
+                db.SyncLogs.Add(new SyncLog
+                {
+                    EntityType = "inventory_items",
+                    EntityId = itemId,
+                    Action = "update",
+                    Data = JsonHelper.SafeSerialize(item)
+                });
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                App.Logger?.LogWarning(ex, "SyncLog write skipped for restocked itemId {ItemId}", itemId);
+            }
+
+            await tx.CommitAsync();
+            return item;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<List<InventoryItem>> GetLowStockItemsAsync()
@@ -846,6 +996,11 @@ public class UserService : IUserService
     public async Task<User> CreateUserAsync(User user)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
+        var normalizedEmail = user.Email.Trim();
+        if (await db.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail.ToLower()))
+            throw new InvalidOperationException($"A user with email '{normalizedEmail}' already exists.");
+
+        user.Email = normalizedEmail;
         user.UserDepartments = new List<UserDepartment>();
         user.Password = BCrypt.Net.BCrypt.HashPassword(user.Password);
         db.Users.Add(user);
@@ -975,6 +1130,8 @@ public class CategoryService : ICategoryService
         await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
+            await db.Database.ExecuteSqlRawAsync("UPDATE InventoryItems SET CategoryId = NULL WHERE CategoryId = {0}", id);
+            await db.Database.ExecuteSqlRawAsync("UPDATE MenuItems SET CategoryId = NULL WHERE CategoryId = {0}", id);
             db.Categories.Remove(cat);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -1006,17 +1163,25 @@ public class CategoryService : ICategoryService
     public async Task DeleteItemsInCategoryAsync(string categoryName)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
-        var invItems = await db.InventoryItems
-            .Where(i => i.Category != null && i.Category.ToLower() == categoryName.ToLower())
-            .ToListAsync();
-        db.InventoryItems.RemoveRange(invItems);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var invItems = await db.InventoryItems
+                .Where(i => i.Category != null && i.Category.ToLower() == categoryName.ToLower())
+                .ToListAsync();
+            var invIds = invItems.Select(i => i.Id).ToList();
+            await InventoryService.CleanupInventoryItemReferencesAsync(db, invIds);
+            db.InventoryItems.RemoveRange(invItems);
 
-        var menuItems = await db.MenuItems
-            .Where(m => m.Category != null && m.Category.ToLower() == categoryName.ToLower())
-            .ToListAsync();
-        db.MenuItems.RemoveRange(menuItems);
+            var menuItems = await db.MenuItems
+                .Where(m => m.Category != null && m.Category.ToLower() == categoryName.ToLower())
+                .ToListAsync();
+            db.MenuItems.RemoveRange(menuItems);
 
-        await db.SaveChangesAsync();
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch { await tx.RollbackAsync(); throw; }
     }
 }
 

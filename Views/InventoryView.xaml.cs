@@ -310,8 +310,9 @@ public partial class InventoryView : UserControl
         }
         catch (Exception ex)
         {
-            App.Logger?.LogError(ex, "Error deleting inventory items");
-            await App.Notifications!.ShowErrorAsync("Error", ex.Message);
+            var detail = RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex);
+            App.Logger?.LogError(ex, "Error deleting inventory items: {Detail}", detail);
+            await App.Notifications!.ShowErrorAsync("Error", detail);
         }
     }
 
@@ -665,7 +666,7 @@ public partial class InventoryView : UserControl
         }
         catch (Exception ex)
         {
-            var detail = ex.InnerException != null ? $"{ex.Message} ({ex.InnerException.Message})" : ex.Message;
+            var detail = RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex);
             App.Logger?.LogError(ex, "Failed to save inventory item: {Detail}", detail);
             DlgStatus.Text = $"Error: {detail}";
         }
@@ -822,8 +823,9 @@ public partial class InventoryView : UserControl
         }
         catch (Exception ex)
         {
-            App.Logger?.LogError(ex, "Error adjusting inventory quantity");
-            await App.Notifications!.ShowErrorAsync("Error", ex.Message);
+            var detail = RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex);
+            App.Logger?.LogError(ex, "Error adjusting inventory quantity: {Detail}", detail);
+            await App.Notifications!.ShowErrorAsync("Error", detail);
         }
     }
 
@@ -849,8 +851,9 @@ public partial class InventoryView : UserControl
             }
             catch (Exception ex)
             {
-                App.Logger?.LogError(ex, "Error deleting inventory item");
-                await App.Notifications!.ShowErrorAsync("Error", ex.Message);
+                var detail = RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex);
+                App.Logger?.LogError(ex, "Error deleting inventory item: {Detail}", detail);
+                await App.Notifications!.ShowErrorAsync("Error", detail);
             }
         }
     }
