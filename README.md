@@ -1,6 +1,6 @@
 # Tamas Lounge — Restaurant & Bar POS Manager
 
-Windows Desktop point-of-sale, inventory management, waiter tracking, and reporting application for **Tamas Lounge** (WPF / .NET 8, v2.3.2).
+Windows Desktop point-of-sale, inventory management, waiter tracking, and reporting application for **Tamas Lounge** (WPF / .NET 8, v2.3.3).
 
 ---
 
@@ -9,7 +9,8 @@ Windows Desktop point-of-sale, inventory management, waiter tracking, and report
 - **Inventory & Daily Stock** tracking, stock adjustments, and inventory reconciliation
 - **Waiter & Operator Management** with role-based login (`BCrypt` password hashing)
 - **Reports & Analytics** including waiter reports, date-range exports, and Report Center
-- **SQLite Storage** (`Entity Framework Core`) with automatic database recovery and `Serilog` logging
+- **SQLite Storage** (`Entity Framework Core`) with WAL concurrency, 15s busy timeout, pooled `IDbContextFactory` isolation, automatic database recovery, and `Serilog` logging
+- **Signed Installer & GitHub Auto-Updates** via Inno Setup 6 + SHA-256 Authenticode code signing and in-app GitHub Releases updater
 
 ---
 
@@ -20,11 +21,16 @@ Windows Desktop point-of-sale, inventory management, waiter tracking, and report
 ├── Data/                     # EF Core SQLite context & menu seed data
 ├── Models/                   # Domain models
 ├── Resources/                # Branding assets & product images
-├── Services/                 # Business logic, sync, printing, recovery & update services
+├── Services/                 # Business logic, sync, printing, recovery & GitHub update services
 ├── Views/                    # WPF UI views & dialogs (Dashboard, Orders, Inventory, Reports, Daily Stock)
-├── RestaurantManager.csproj  # .NET 8 WPF project (v2.3.2)
+├── certs/                    # Public Authenticode code-signing certificate (.cer)
+├── scripts/                  # Release signing & workstation certificate trust scripts
+├── RestaurantManager.csproj  # .NET 8 WPF project (v2.3.3)
+├── BuildInstaller.ps1        # Automated version sync, build, --verify suite, publish, sign & Inno packaging
+├── BuildInstaller.bat        # One-click wrapper for BuildInstaller.ps1
 ├── default_restaurant.db     # Default initial SQLite database
 ├── installer.iss             # Inno Setup 6 installer script
+├── version.json              # Fallback update manifest for GitHub Releases
 └── catalog.html              # Product catalog reference
 ```
 
@@ -42,43 +48,37 @@ Windows Desktop point-of-sale, inventory management, waiter tracking, and report
 ```powershell
 dotnet restore
 dotnet run
+dotnet run -- --verify
 ```
 
 ---
 
-## Building the `.exe`
+## Building the Signed Installer (`dist\TamasLounge_Setup_v2.3.3.exe`)
 
-### 1. Build the Application Executable (`publish\TamasLounge.exe`)
+Run the full automated pipeline (syncs version metadata, builds Release, runs the 15-point `--verify` suite, publishes self-contained `win-x64`, compiles the Inno Setup installer, and applies SHA-256 Authenticode signing with timestamping):
 
-Publish a self-contained 64-bit Windows build into the `publish/` folder (required by `installer.iss`):
-
-```powershell
-dotnet publish RestaurantManager.csproj -c Release -r win-x64 --self-contained true -o publish
+```bat
+BuildInstaller.bat
 ```
 
-After this completes, the runnable application is located at:
-- `publish\TamasLounge.exe`
+Output installers:
+- `dist\TamasLounge_Setup_v2.3.3.exe`
+- `dist\TamasLounge_Setup.exe`
 
-*(Optional: for a single-file executable without an installer, add `-p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.)*
+> **Updating the Version:** Update `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `RestaurantManager.csproj`. `BuildInstaller.ps1` automatically syncs `installer.iss` and `version.json` before compiling.
 
-### 2. Build the Windows Setup Installer (`dist\TamasLounge_Setup_v2.3.2.exe`)
+---
 
-Once `publish/` has been generated in Step 1, compile `installer.iss` with **Inno Setup 6**:
+## GitHub Releases & In-App Software Updates
 
-- **Option A — Command Line:**
-  ```powershell
-  & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
-  ```
-- **Option B — Inno Setup GUI:**
-  1. Open `installer.iss` in **Inno Setup Compiler**.
-  2. Click **Build → Compile** (or press `Ctrl + F9`).
+Tamas Lounge POS checks `https://api.github.com/repos/sireebos/lounge_tamas/releases/latest` (and falls back to `raw.githubusercontent.com/sireebos/lounge_tamas/main/version.json`) on startup and manually via **File → Software Updates** or **Settings → Software Updates**.
 
-The compiled installer will be created at:
-- `dist\TamasLounge_Setup_v2.3.2.exe`
-
-> **Updating the Version:** Update `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `RestaurantManager.csproj`, and update `AppVersion` / `OutputBaseFilename` in `installer.iss` before rebuilding.
+1. Bump `<Version>` in `RestaurantManager.csproj` and run `BuildInstaller.bat`.
+2. Commit and push changes to GitHub (`main`), ensuring `sireebos/lounge_tamas` is **Public** (or clients won't be able to fetch updates without authentication).
+3. On GitHub, create a **Release** matching tag `v<Version>` (e.g., `v2.3.3`) and upload `dist\TamasLounge_Setup_v<Version>.exe` as a release asset.
+4. Client workstations click **Update Now** / **Download & Install Update** in the app; a backup of `%APPDATA%\TamasLounge\restaurant.db` is saved automatically before launching the installer cleanly.
 
 ---
 
 ## Notes
-- Compiled `.exe` files, build outputs (`bin/`, `obj/`, `dist/`, `publish/`), and local runtime database files (`restaurant.db`) are excluded via `.gitignore`.
+- Compiled `.exe` files, build outputs (`bin/`, `obj/`, `dist/`, `publish/`), private keys (`*.pfx`, `*.p12`), and local runtime database files (`restaurant.db`) are excluded via `.gitignore`.

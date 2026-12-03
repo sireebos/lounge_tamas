@@ -1,13 +1,86 @@
 using System;
+using System.Data.Common;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using RestaurantManager.Models;
 
 namespace RestaurantManager.Data
 {
+    /// <summary>
+    /// Enforces SQLite WAL mode, busy timeout, and foreign keys on every opened EF Core connection
+    /// so concurrent async reads/writes never throw immediate SQLITE_BUSY errors.
+    /// </summary>
+    public sealed class SqlitePragmaInterceptor : DbConnectionInterceptor
+    {
+        public static readonly SqlitePragmaInterceptor Instance = new();
+
+        private SqlitePragmaInterceptor() { }
+
+        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+        {
+            ApplyPragmas(connection);
+            base.ConnectionOpened(connection, eventData);
+        }
+
+        public override async Task ConnectionOpenedAsync(
+            DbConnection connection,
+            ConnectionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            await ApplyPragmasAsync(connection, cancellationToken).ConfigureAwait(false);
+            await base.ConnectionOpenedAsync(connection, eventData, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static string BuildPragmaSql(DbConnection connection)
+        {
+            var connStr = connection.ConnectionString ?? string.Empty;
+            bool isReadOnly = connStr.Contains("Mode=ReadOnly", StringComparison.OrdinalIgnoreCase);
+            bool isMemory = connStr.Contains(":memory:", StringComparison.OrdinalIgnoreCase);
+            return (isReadOnly || isMemory)
+                ? "PRAGMA busy_timeout = 15000; PRAGMA foreign_keys = ON;"
+                : "PRAGMA busy_timeout = 15000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;";
+        }
+
+        private static void ApplyPragmas(DbConnection connection)
+        {
+            try
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = BuildPragmaSql(connection);
+                cmd.ExecuteNonQuery();
+            }
+            catch
+            {
+                // Ignore if provider does not support PRAGMA statements
+            }
+        }
+
+        private static async Task ApplyPragmasAsync(DbConnection connection, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await using var cmd = connection.CreateCommand();
+                cmd.CommandText = BuildPragmaSql(connection);
+                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Ignore if provider does not support PRAGMA statements
+            }
+        }
+    }
+
     public class RestaurantDbContext : DbContext
     {
+        private static readonly object _bootstrapLock = new();
+        private static bool _bootstrapped;
+
         public DbSet<User> Users => Set<User>();
         public DbSet<Waiter> Waiters => Set<Waiter>();
         public DbSet<Order> Orders => Set<Order>();
@@ -28,82 +101,135 @@ namespace RestaurantManager.Data
 
         public RestaurantDbContext()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var folder = Path.Combine(appData, "TamasLounge");
-            if (!Directory.Exists(folder))
-            {
-                Directory.CreateDirectory(folder);
-            }
-            DbPath = Path.Combine(folder, "restaurant.db");
-            EnsureDefaultDatabaseCopied(DbPath);
+            DbPath = GetDefaultDbPath();
         }
 
         public RestaurantDbContext(DbContextOptions<RestaurantDbContext> options)
             : base(options)
         {
+            DbPath = ResolveDbPathFromOptions(options) ?? GetDefaultDbPath();
+        }
+
+        public static string GetDefaultDbPath()
+        {
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             var folder = Path.Combine(appData, "TamasLounge");
             if (!Directory.Exists(folder))
             {
                 Directory.CreateDirectory(folder);
             }
-            DbPath = Path.Combine(folder, "restaurant.db");
-            EnsureDefaultDatabaseCopied(DbPath);
+            return Path.Combine(folder, "restaurant.db");
         }
 
-        private static void EnsureDefaultDatabaseCopied(string targetDbPath)
+        public static string BuildConnectionString(
+            string dbPath,
+            bool pooling = true,
+            SqliteOpenMode mode = SqliteOpenMode.ReadWriteCreate,
+            int defaultTimeout = 30)
+        {
+            var builder = new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Mode = mode,
+                Cache = SqliteCacheMode.Shared,
+                DefaultTimeout = defaultTimeout,
+                Pooling = pooling
+            };
+            return builder.ToString();
+        }
+
+        public static void ConfigureSqliteOptions(DbContextOptionsBuilder options, string? customDbPath = null)
+        {
+            if (!options.IsConfigured)
+            {
+                var path = string.IsNullOrWhiteSpace(customDbPath) ? GetDefaultDbPath() : customDbPath;
+                options.UseSqlite(BuildConnectionString(path));
+            }
+            options.AddInterceptors(SqlitePragmaInterceptor.Instance);
+        }
+
+        private static string? ResolveDbPathFromOptions(DbContextOptions options)
         {
             try
             {
-                if (File.Exists(targetDbPath) && !Services.DatabaseRecoveryService.VerifyDatabaseIntegrity(targetDbPath))
+                var relExt = options.Extensions.OfType<RelationalOptionsExtension>().FirstOrDefault();
+                if (relExt?.ConnectionString != null)
                 {
-                    Services.DatabaseRecoveryService.AutoRecoverIfCorrupted(targetDbPath, out _);
-                }
-
-                if (!File.Exists(targetDbPath) || new FileInfo(targetDbPath).Length == 0)
-                {
-                    var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    var candidates = new[]
-                    {
-                        Path.Combine(baseDir, "default_restaurant.db"),
-                        Path.Combine(baseDir, "restaurant.db"),
-                        Path.Combine(Directory.GetCurrentDirectory(), "default_restaurant.db")
-                    };
-
-                    foreach (var src in candidates)
-                    {
-                        if (File.Exists(src) && new FileInfo(src).Length > 0 && Services.DatabaseRecoveryService.VerifyDatabaseIntegrity(src))
-                        {
-                            var targetDir = Path.GetDirectoryName(targetDbPath);
-                            if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
-                            {
-                                Directory.CreateDirectory(targetDir);
-                            }
-                            File.Copy(src, targetDbPath, true);
-                            break;
-                        }
-                    }
+                    var csb = new SqliteConnectionStringBuilder(relExt.ConnectionString);
+                    if (!string.IsNullOrWhiteSpace(csb.DataSource))
+                        return csb.DataSource;
                 }
             }
-            catch { }
+            catch
+            {
+                // Fall back to default path
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Ensures the default seed database is copied once if no user database exists yet.
+        /// Does not run destructive checks or touch files on every query/context instantiation.
+        /// </summary>
+        public static void EnsureDefaultDatabaseBootstrap(string? targetDbPath = null)
+        {
+            lock (_bootstrapLock)
+            {
+                var path = string.IsNullOrWhiteSpace(targetDbPath) ? GetDefaultDbPath() : targetDbPath;
+                if (_bootstrapped && File.Exists(path) && new FileInfo(path).Length > 0)
+                    return;
+
+                try
+                {
+                    var targetDir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
+                    {
+                        Directory.CreateDirectory(targetDir);
+                    }
+
+                    if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                    {
+                        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                        var candidates = new[]
+                        {
+                            Path.Combine(baseDir, "default_restaurant.db"),
+                            Path.Combine(baseDir, "restaurant.db"),
+                            Path.Combine(Directory.GetCurrentDirectory(), "default_restaurant.db")
+                        };
+
+                        foreach (var src in candidates)
+                        {
+                            if (File.Exists(src) && new FileInfo(src).Length > 0 &&
+                                Services.DatabaseRecoveryService.VerifyDatabaseIntegrity(src))
+                            {
+                                File.Copy(src, path, true);
+                                break;
+                            }
+                        }
+                    }
+
+                    _bootstrapped = true;
+                }
+                catch
+                {
+                    // Handled safely during startup recovery/EnsureCreated
+                }
+            }
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder options)
         {
-            if (!options.IsConfigured)
-            {
-                options.UseSqlite($"Data Source={DbPath}");
-            }
+            ConfigureSqliteOptions(options, DbPath);
         }
 
         public void EnableWalMode()
         {
             try
             {
-                using var conn = new SqliteConnection($"Data Source={DbPath}");
+                using var conn = new SqliteConnection(BuildConnectionString(DbPath, pooling: false, defaultTimeout: 15));
                 conn.Open();
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;";
+                cmd.CommandText = "PRAGMA busy_timeout=15000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;";
                 cmd.ExecuteNonQuery();
                 conn.Close();
             }
@@ -113,11 +239,52 @@ namespace RestaurantManager.Data
             }
         }
 
+        /// <summary>
+        /// Flushes WAL changes cleanly into the main database file and releases all pooled SQLite handles.
+        /// </summary>
+        public static void CheckpointAndCloseAll(string? dbPath = null)
+        {
+            try
+            {
+                var path = string.IsNullOrWhiteSpace(dbPath) ? GetDefaultDbPath() : dbPath;
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(path))
+                {
+                    using var conn = new SqliteConnection(BuildConnectionString(path, pooling: false, defaultTimeout: 10));
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "PRAGMA busy_timeout=5000; PRAGMA wal_checkpoint(TRUNCATE);";
+                    cmd.ExecuteNonQuery();
+                    conn.Close();
+                }
+            }
+            catch
+            {
+                // Ignore errors on shutdown
+            }
+            finally
+            {
+                try { SqliteConnection.ClearAllPools(); } catch { }
+            }
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
             // Configure relationships
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.User)
+                .WithMany()
+                .HasForeignKey(o => o.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.Waiter)
+                .WithMany()
+                .HasForeignKey(o => o.WaiterId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             modelBuilder.Entity<Order>()
                 .HasMany(o => o.Items)
                 .WithOne(oi => oi.Order)

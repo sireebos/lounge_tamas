@@ -1,6 +1,7 @@
 
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -431,6 +432,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
+    private async void CheckUpdatesMenuBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var user = App.CurrentUser;
+        if (user == null || (!user.HasRole("admin") && !user.HasRole("developer")))
+        {
+            MessageBox.Show("Access Denied: Operators do not have permission to access Software Updates.", "Permission Denied", MessageBoxButton.OK, MessageBoxImage.Warning);
+            NavigateToOrders();
+            return;
+        }
+        if (!await CanNavigateAwayFromOrdersAsync("Software Updates")) return;
+        SidebarPanel.Visibility = Visibility.Visible;
+        ContentArea.Content = new AdminSettingsView("updates");
+        SetActiveNav("settings");
+    }
+
     private void HelpBtn_Click(object sender, RoutedEventArgs e)
     {
         var help = new ShortcutsHelpWindow();
@@ -452,6 +468,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (DashboardBtn != null) DashboardBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
         if (InventoryBtn != null) InventoryBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
         if (SettingsBtn != null) SettingsBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
+        if (CheckUpdatesMenuBtn != null) CheckUpdatesMenuBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
         if (ReportsBtn != null) ReportsBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
         if (WaiterReportBtn != null) WaiterReportBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
         if (ReportCenterBtn != null) ReportCenterBtn.Visibility = isAdminOrDev ? Visibility.Visible : Visibility.Collapsed;
@@ -644,10 +661,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     // ─── UPDATE CHECK ───
 
+    private UpdateInfo? _pendingUpdateInfo;
+    private bool _isDownloadingUpdate;
+
     public void ShowUpdateBanner(UpdateInfo updateInfo)
     {
         if (updateInfo == null) return;
 
+        _pendingUpdateInfo = updateInfo;
         _updateDownloadUrl = updateInfo.DownloadUrl;
         var currentVer = App.UpdateService!.GetCurrentVersion();
         UpdateMessage.Text = $"Update available: v{updateInfo.LatestVersion} (current: v{currentVer.Major}.{currentVer.Minor}.{currentVer.Build})";
@@ -682,24 +703,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     private void UpdateBanner_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        // Clicking the banner itself opens the download URL if available
-        if (!string.IsNullOrWhiteSpace(_updateDownloadUrl))
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = _updateDownloadUrl,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex) { App.Logger?.LogWarning(ex, "Failed to open download URL"); }
-        }
+        _ = StartInAppUpdateFromBannerAsync();
     }
 
     private void UpdateDownload_Click(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(_updateDownloadUrl))
+        e.Handled = true;
+        _ = StartInAppUpdateFromBannerAsync();
+    }
+
+    private async Task StartInAppUpdateFromBannerAsync()
+    {
+        if (_isDownloadingUpdate || string.IsNullOrWhiteSpace(_updateDownloadUrl)) return;
+
+        if (!UpdateService.IsDirectInstallerUrl(_updateDownloadUrl) || App.UpdateService == null)
         {
             try
             {
@@ -710,6 +727,51 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 });
             }
             catch (Exception ex) { App.Logger?.LogWarning(ex, "Failed to open download URL"); }
+            return;
+        }
+
+        var targetVersion = _pendingUpdateInfo?.LatestVersion ?? "latest";
+        var confirm = MessageBox.Show(
+            $"Download and install Tamas Lounge POS v{targetVersion} now?\n\nA backup of your database will be created automatically and all data/settings will be preserved.",
+            "Install Software Update",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        _isDownloadingUpdate = true;
+        var originalContent = UpdateDownloadBtn.Content;
+        UpdateDownloadBtn.IsEnabled = false;
+        UpdateDownloadBtn.Content = "Downloading 0%...";
+
+        try
+        {
+            var progress = new Progress<int>(pct =>
+            {
+                UpdateDownloadBtn.Content = $"Downloading {pct}%...";
+            });
+            var installerPath = await App.UpdateService.DownloadInstallerAsync(_updateDownloadUrl, targetVersion, progress);
+            if (!string.IsNullOrWhiteSpace(installerPath))
+            {
+                UpdateDownloadBtn.Content = "Launching installer...";
+                if (!App.UpdateService.LaunchInstallerAndExit(installerPath))
+                {
+                    MessageBox.Show("Downloaded the update installer, but could not launch it automatically.", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            App.Logger?.LogWarning(ex, "In-app update download failed");
+            MessageBox.Show($"Could not download the update installer:\n{ex.Message}", "Update Download Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isDownloadingUpdate = false;
+            if (!_isClosed)
+            {
+                UpdateDownloadBtn.IsEnabled = true;
+                UpdateDownloadBtn.Content = originalContent;
+            }
         }
     }
 

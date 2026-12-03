@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using RestaurantManager.Models;
+using RestaurantManager.Services;
 
 namespace RestaurantManager.Views;
 
@@ -17,6 +18,14 @@ public partial class AdminSettingsView : UserControl
     private BrandingSettings? _settings;
     private bool _isPopulating;
     private int _passwordEditUserId;
+
+    private string _initialTab = "branding";
+
+    public AdminSettingsView(string initialTab) : this()
+    {
+        if (!string.IsNullOrWhiteSpace(initialTab))
+            _initialTab = initialTab;
+    }
 
     public AdminSettingsView()
     {
@@ -46,7 +55,7 @@ public partial class AdminSettingsView : UserControl
             // Developer role checkbox only for developers
             RoleDeveloper.Visibility = isDev ? Visibility.Visible : Visibility.Collapsed;
 
-            SetActiveTab("branding");
+            SetActiveTab(_initialTab);
         }
         catch (Exception ex)
         {
@@ -64,7 +73,7 @@ public partial class AdminSettingsView : UserControl
 
         // Reset all tabs
         Button[] allTabs = { TabBranding, TabLoginForm, TabCurrency, TabTheme, TabUsers,
-                             TabWaiters, TabCategories, TabOrderSettings, TabReceipt };
+                             TabWaiters, TabCategories, TabUpdates, TabOrderSettings, TabReceipt };
         foreach (var t in allTabs)
         {
             t.Background = Brushes.Transparent;
@@ -80,6 +89,7 @@ public partial class AdminSettingsView : UserControl
         CategoriesPanel.Visibility = Visibility.Collapsed;
         OrderSettingsPanel.Visibility = Visibility.Collapsed;
         ReceiptPanel.Visibility = Visibility.Collapsed;
+        if (UpdatesPanel != null) UpdatesPanel.Visibility = Visibility.Collapsed;
 
         void Activate(Button btn, StackPanel panel)
         {
@@ -120,6 +130,13 @@ public partial class AdminSettingsView : UserControl
             case "receipt":
                 Activate(TabReceipt, ReceiptPanel);
                 break;
+            case "updates":
+                if (TabUpdates != null && UpdatesPanel != null)
+                {
+                    Activate(TabUpdates, UpdatesPanel);
+                    RefreshUpdatesTabDisplay();
+                }
+                break;
         }
     }
 
@@ -132,6 +149,176 @@ public partial class AdminSettingsView : UserControl
     private void TabCategories_Click(object sender, RoutedEventArgs e) => SetActiveTab("categories");
     private void TabOrderSettings_Click(object sender, RoutedEventArgs e) => SetActiveTab("ordersettings");
     private void TabReceipt_Click(object sender, RoutedEventArgs e) => SetActiveTab("receipt");
+    private void TabUpdates_Click(object sender, RoutedEventArgs e) => SetActiveTab("updates");
+
+    private UpdateInfo? _latestCheckedUpdate;
+    private bool _isCheckingOrDownloadingUpdate;
+
+    private async void CheckUpdatesNowBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isCheckingOrDownloadingUpdate || App.UpdateService == null) return;
+
+        _isCheckingOrDownloadingUpdate = true;
+        CheckUpdatesNowBtn.IsEnabled = false;
+        CheckUpdatesNowBtn.Content = "Checking...";
+        AvailableUpdateCard.Visibility = Visibility.Collapsed;
+        UpdateCheckStatusBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#eff6ff"));
+        UpdateCheckStatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#93c5fd"));
+        UpdateCheckStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1e40af"));
+        UpdateCheckStatusText.Text = "Checking GitHub for the latest Tamas Lounge POS release...";
+
+        try
+        {
+            var feedUrl = App.CurrentUser?.HasRole("developer") == true &&
+                          DeveloperUpdateConfigCard.Visibility == Visibility.Visible &&
+                          !string.IsNullOrWhiteSpace(UpdateCheckUrlBox.Text)
+                ? UpdateCheckUrlBox.Text.Trim()
+                : _settings?.UpdateCheckUrl;
+
+            var result = await App.UpdateService.CheckForUpdateDetailedAsync(feedUrl);
+            _latestCheckedUpdate = result.Update;
+
+            switch (result.Status)
+            {
+                case UpdateCheckStatus.UpdateAvailable when result.Update != null:
+                    UpdateCheckStatusBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#f0fdf4"));
+                    UpdateCheckStatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#86efac"));
+                    UpdateCheckStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#166534"));
+                    UpdateCheckStatusText.Text = result.Message;
+
+                    AvailableVersionText.Text = $"Update Available: v{result.Update.LatestVersion}";
+                    AvailableAssetMetaText.Text = string.IsNullOrWhiteSpace(result.Update.AssetName)
+                        ? result.Update.SourceUrl
+                        : result.Update.AssetSizeBytes > 0
+                            ? $"{result.Update.AssetName} ({result.Update.AssetSizeBytes / (1024.0 * 1024.0):F1} MB)"
+                            : result.Update.AssetName;
+                    AvailableReleaseNotesText.Text = string.IsNullOrWhiteSpace(result.Update.ReleaseNotes)
+                        ? "Includes stability, reliability, and performance improvements."
+                        : result.Update.ReleaseNotes;
+                    InstallUpdateNowBtn.Visibility = result.Update.HasDirectInstaller ? Visibility.Visible : Visibility.Collapsed;
+                    AvailableUpdateCard.Visibility = Visibility.Visible;
+
+                    if (Window.GetWindow(this) is MainWindow mw)
+                        mw.ShowUpdateBanner(result.Update);
+                    break;
+
+                case UpdateCheckStatus.UpToDate:
+                    UpdateCheckStatusBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#f0fdf4"));
+                    UpdateCheckStatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#86efac"));
+                    UpdateCheckStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#166534"));
+                    UpdateCheckStatusText.Text = $"✔ {result.Message}";
+                    break;
+
+                case UpdateCheckStatus.NotPublishedOrPrivate:
+                    UpdateCheckStatusBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#fefce8"));
+                    UpdateCheckStatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#fde047"));
+                    UpdateCheckStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#854d0e"));
+                    UpdateCheckStatusText.Text = $"⚠ {result.Message}";
+                    break;
+
+                default:
+                    UpdateCheckStatusBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#fef2f2"));
+                    UpdateCheckStatusBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#fca5a5"));
+                    UpdateCheckStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#991b1b"));
+                    UpdateCheckStatusText.Text = $"✖ {result.Message}";
+                    break;
+            }
+        }
+        finally
+        {
+            _isCheckingOrDownloadingUpdate = false;
+            CheckUpdatesNowBtn.IsEnabled = true;
+            CheckUpdatesNowBtn.Content = "🔍  Check for Updates";
+        }
+    }
+
+    private async void InstallUpdateNowBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isCheckingOrDownloadingUpdate || App.UpdateService == null || _latestCheckedUpdate == null) return;
+
+        if (!_latestCheckedUpdate.HasDirectInstaller)
+        {
+            OpenGitHubReleasesBtn_Click(sender, e);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            $"Download and install Tamas Lounge POS v{_latestCheckedUpdate.LatestVersion} now?\n\nA backup of your database will be saved to AppData before the installer launches, and your existing data/settings will be preserved.",
+            "Install Update",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        _isCheckingOrDownloadingUpdate = true;
+        InstallUpdateNowBtn.IsEnabled = false;
+        CheckUpdatesNowBtn.IsEnabled = false;
+        UpdateDownloadProgressPanel.Visibility = Visibility.Visible;
+        UpdateDownloadProgress.Value = 0;
+        UpdateDownloadProgressText.Text = "Connecting to GitHub Releases...";
+
+        try
+        {
+            var progress = new Progress<int>(pct =>
+            {
+                UpdateDownloadProgress.Value = pct;
+                UpdateDownloadProgressText.Text = $"Downloading installer... {pct}%";
+            });
+
+            var installerPath = await App.UpdateService.DownloadInstallerAsync(
+                _latestCheckedUpdate.DownloadUrl,
+                _latestCheckedUpdate.LatestVersion,
+                progress);
+
+            if (!string.IsNullOrWhiteSpace(installerPath))
+            {
+                UpdateDownloadProgressText.Text = "Verified signed installer. Backing up database and launching setup...";
+                if (!App.UpdateService.LaunchInstallerAndExit(installerPath))
+                {
+                    MessageBox.Show("Downloaded installer, but failed to launch it automatically.", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateDownloadProgressText.Text = $"Download failed: {ex.Message}";
+            MessageBox.Show($"Could not download the update installer:\n{ex.Message}", "Download Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isCheckingOrDownloadingUpdate = false;
+            InstallUpdateNowBtn.IsEnabled = true;
+            CheckUpdatesNowBtn.IsEnabled = true;
+        }
+    }
+
+    private void OpenGitHubReleasesBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var url = !string.IsNullOrWhiteSpace(_latestCheckedUpdate?.SourceUrl) &&
+                  !_latestCheckedUpdate.SourceUrl.Contains("api.github.com", StringComparison.OrdinalIgnoreCase)
+            ? _latestCheckedUpdate.SourceUrl
+            : (!string.IsNullOrWhiteSpace(_latestCheckedUpdate?.DownloadUrl) && !_latestCheckedUpdate.HasDirectInstaller
+                ? _latestCheckedUpdate.DownloadUrl
+                : UpdateService.ReleasesPageUrl);
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not open browser: {ex.Message}", "Open URL Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ResetUpdateUrlBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (UpdateCheckUrlBox != null)
+            UpdateCheckUrlBox.Text = BrandingSettings.DefaultGitHubUpdateUrl;
+    }
 
     // ─── POPULATE ───
 
@@ -198,6 +385,29 @@ public partial class AdminSettingsView : UserControl
         UpdateCardTextPreview();
 
         LogoEmojiBox.TextChanged += (_, _) => LogoPreview.Text = LogoEmojiBox.Text;
+
+        RefreshUpdatesTabDisplay();
+    }
+
+    private void RefreshUpdatesTabDisplay()
+    {
+        if (CurrentVersionLabel != null && App.UpdateService != null)
+            CurrentVersionLabel.Text = $"v{App.UpdateService.GetCurrentVersionString()}";
+
+        bool isDev = App.CurrentUser?.HasRole("developer") == true;
+        if (DeveloperUpdateConfigCard != null)
+            DeveloperUpdateConfigCard.Visibility = isDev ? Visibility.Visible : Visibility.Collapsed;
+
+        var configuredUrl = UpdateService.NormalizeConfiguredUpdateUrl(_settings?.UpdateCheckUrl);
+        if (UpdateCheckUrlBox != null)
+            UpdateCheckUrlBox.Text = configuredUrl;
+
+        if (UpdateSourceSummaryText != null)
+        {
+            UpdateSourceSummaryText.Text = configuredUrl.Contains("github", StringComparison.OrdinalIgnoreCase)
+                ? "GitHub Releases Feed • sireebos/lounge_tamas"
+                : $"Custom Feed • {configuredUrl}";
+        }
     }
 
     private void SelectComboByTag(ComboBox combo, string tag)
@@ -596,29 +806,29 @@ public partial class AdminSettingsView : UserControl
     internal static string? ResolveImagePath(string? storedPath)
     {
         if (string.IsNullOrEmpty(storedPath)) return null;
-        if (File.Exists(storedPath)) return storedPath;
+        if (File.Exists(storedPath)) return Path.GetFullPath(storedPath);
 
         var baseDir = AppDomain.CurrentDomain.BaseDirectory;
         var cleanRel = storedPath.TrimStart('/', '\\').Replace('/', '\\');
 
         // Direct relative check under application directory
-        var directRel = Path.Combine(baseDir, cleanRel);
+        var directRel = Path.GetFullPath(Path.Combine(baseDir, cleanRel));
         if (File.Exists(directRel)) return directRel;
 
         var fileName = Path.GetFileName(storedPath);
 
         // Check in Resources\
-        var resCandidate = Path.Combine(baseDir, "Resources", fileName);
+        var resCandidate = Path.GetFullPath(Path.Combine(baseDir, "Resources", fileName));
         if (File.Exists(resCandidate)) return resCandidate;
 
         // Check in Resources\Products\
-        var prodCandidate = Path.Combine(baseDir, "Resources", "Products", fileName);
+        var prodCandidate = Path.GetFullPath(Path.Combine(baseDir, "Resources", "Products", fileName));
         if (File.Exists(prodCandidate)) return prodCandidate;
 
         // 1. Try local storage path
         foreach (var subDir in new[] { "logos", "images" })
         {
-            var candidate = Path.Combine(baseDir, "storage", subDir, fileName);
+            var candidate = Path.GetFullPath(Path.Combine(baseDir, "storage", subDir, fileName));
             if (File.Exists(candidate)) return candidate;
         }
 
@@ -626,7 +836,7 @@ public partial class AdminSettingsView : UserControl
         var appDataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TamasLounge");
         foreach (var subDir in new[] { "logos", "images" })
         {
-            var candidate = Path.Combine(appDataRoot, subDir, fileName);
+            var candidate = Path.GetFullPath(Path.Combine(appDataRoot, subDir, fileName));
             if (File.Exists(candidate)) return candidate;
         }
 
@@ -1030,22 +1240,12 @@ public partial class AdminSettingsView : UserControl
 
         try
         {
-            var user = await App.DbContext!.Users.FindAsync(_passwordEditUserId);
-            if (user == null)
-            {
-                PwOverlayStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xef, 0x44, 0x44));
-                PwOverlayStatus.Text = "User not found.";
-                return;
-            }
-
-            user.Password = BCrypt.Net.BCrypt.HashPassword(newPw);
-            user.UpdatedAt = DateTime.Now;
-            await App.DbContext.SaveChangesAsync();
+            await App.UserService!.UpdatePasswordAsync(_passwordEditUserId, newPw);
 
             ChangePasswordOverlay.Visibility = Visibility.Collapsed;
 
             UserStatusMessage.Foreground = new SolidColorBrush(Color.FromRgb(0x22, 0xc5, 0x5e));
-            UserStatusMessage.Text = $"✓ Password updated for {user.Name}!";
+            UserStatusMessage.Text = "✓ Password updated successfully!";
         }
         catch (Exception ex)
         {
@@ -1897,7 +2097,9 @@ public partial class AdminSettingsView : UserControl
                 WelcomeBgColor = _settings?.WelcomeBgColor ?? "#ffffff",
                 WelcomeTextColor = _settings?.WelcomeTextColor ?? "#0f172a",
                 WelcomeBgImagePath = _settings?.WelcomeBgImagePath,
-                UpdateCheckUrl = _settings?.UpdateCheckUrl ?? "",
+                UpdateCheckUrl = App.CurrentUser?.HasRole("developer") == true && UpdateCheckUrlBox != null && !string.IsNullOrWhiteSpace(UpdateCheckUrlBox.Text)
+                    ? UpdateService.NormalizeConfiguredUpdateUrl(UpdateCheckUrlBox.Text)
+                    : UpdateService.NormalizeConfiguredUpdateUrl(_settings?.UpdateCheckUrl),
                 LoginHeroOverlayColor = LoginOverlayColorBox.Text.Trim()
             };
 

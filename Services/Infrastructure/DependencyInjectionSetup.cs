@@ -1,4 +1,5 @@
 using System;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RestaurantManager.Data;
 using RestaurantManager.Services;
@@ -12,22 +13,25 @@ public static class DependencyInjectionSetup
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Database context
-        services.AddScoped<RestaurantDbContext>();
+        // Thread-safe DbContext factory + transient context for startup/migrations
+        services.AddDbContextFactory<RestaurantDbContext>(options =>
+            RestaurantDbContext.ConfigureSqliteOptions(options));
+        services.AddTransient<RestaurantDbContext>(sp =>
+            sp.GetRequiredService<IDbContextFactory<RestaurantDbContext>>().CreateDbContext());
 
-        // Data services
-        services.AddScoped<IOrderService, OrderService>();
-        services.AddScoped<IInventoryService, InventoryService>();
-        services.AddScoped<IUserService, UserService>();
-        services.AddScoped<ISyncService, SyncService>();
-        services.AddScoped<IBrandingService, BrandingService>();
-        services.AddScoped<ICategoryService, CategoryService>();
-        services.AddScoped<IDepartmentService, DepartmentService>();
-        services.AddScoped<ICategoryDepartmentService, CategoryDepartmentService>();
-        services.AddScoped<ISubCategoryService, SubCategoryService>();
-        services.AddScoped<IMenuItemService, MenuItemService>();
-        services.AddScoped<IWaiterService, WaiterService>();
-        services.AddScoped<InventoryReconciliationService>();
+        // Data services (stateless per-operation DbContext via IDbContextFactory)
+        services.AddSingleton<IOrderService, OrderService>();
+        services.AddSingleton<IInventoryService, InventoryService>();
+        services.AddSingleton<IUserService, UserService>();
+        services.AddSingleton<ISyncService, SyncService>();
+        services.AddSingleton<IBrandingService, BrandingService>();
+        services.AddSingleton<ICategoryService, CategoryService>();
+        services.AddSingleton<IDepartmentService, DepartmentService>();
+        services.AddSingleton<ICategoryDepartmentService, CategoryDepartmentService>();
+        services.AddSingleton<ISubCategoryService, SubCategoryService>();
+        services.AddSingleton<IMenuItemService, MenuItemService>();
+        services.AddSingleton<IWaiterService, WaiterService>();
+        services.AddSingleton<InventoryReconciliationService>();
 
         // Infrastructure services
         services.AddSingleton<ILoggerService, LoggerService>();

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.EntityFrameworkCore;
@@ -36,16 +37,31 @@ public partial class App : Application
     public static InventoryReconciliationService? ReconciliationService { get; private set; }
     public static BrandingSettings? CurrentBranding { get; set; }
 
+    private System.Timers.Timer? _syncTimer;
+    private int _isSyncRunning;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
         DispatcherUnhandledException += (s, args) =>
         {
-            Logger?.LogError(args.Exception, "Unexpected application error");
-            MessageBox.Show($"Unexpected error:\n{args.Exception.Message}\n\n{args.Exception.StackTrace}",
-                "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            Logger?.LogError(args.Exception, "Unexpected UI dispatcher error");
+            MessageBox.Show($"An unexpected issue occurred:\n{args.Exception.Message}\n\nYour data is safe. Details were saved to logs.",
+                "Application Notice", MessageBoxButton.OK, MessageBoxImage.Warning);
             args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (s, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+                Logger?.LogError(ex, "Unhandled AppDomain exception (IsTerminating={IsTerminating})", args.IsTerminating);
+        };
+
+        TaskScheduler.UnobservedTaskException += (s, args) =>
+        {
+            Logger?.LogWarning(args.Exception, "Observed background task exception");
+            args.SetObserved();
         };
 
         try
@@ -53,8 +69,31 @@ public partial class App : Application
             // Initialize Dependency Injection
             ServiceProvider = DependencyInjectionSetup.BuildServiceProvider();
 
-            // Get services from DI container
+            // Initialize Logger BEFORE opening any SQLite connection
             Logger = ServiceProvider.GetRequiredService<ILoggerService>();
+            Logger.LogInformation("=== RestaurantManager Application Starting ===");
+
+            // Show Splash Welcome Screen first (unless headless test or screenshot mode)
+            Views.SplashWindow? splash = null;
+            DateTime splashStart = DateTime.UtcNow;
+            if (!e.Args.Contains("--verify") && !e.Args.Contains("-v") && !e.Args.Contains("--capture-orders") && !e.Args.Contains("--capture-waiter-prompt") && !e.Args.Contains("--capture-splash") && !e.Args.Contains("--capture-reports") && !e.Args.Contains("--preview-receipt") && !e.Args.Contains("--inspect-branding") && !e.Args.Contains("--test-dashboard") && !e.Args.Contains("--generate-default-db"))
+            {
+                splash = new Views.SplashWindow();
+                splash.Show();
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                splash.UpdateStatus("Initializing database & local services...");
+            }
+
+            // 1. Bootstrap default database once & run pre-connection corruption recovery BEFORE any EF Core query
+            splash?.UpdateStatus("Checking database integrity & disaster recovery...");
+            var defaultDbPath = RestaurantDbContext.GetDefaultDbPath();
+            RestaurantDbContext.EnsureDefaultDatabaseBootstrap(defaultDbPath);
+            if (Services.DatabaseRecoveryService.AutoRecoverIfCorrupted(defaultDbPath, out var recoveryNotice))
+            {
+                Logger?.LogWarning("Database Disaster Recovery executed: {Notice}", recoveryNotice);
+            }
+
+            // Resolve DbContext & services AFTER bootstrap/recovery
             DbContext = ServiceProvider.GetRequiredService<RestaurantDbContext>();
             OrderService = ServiceProvider.GetRequiredService<IOrderService>();
             InventoryService = ServiceProvider.GetRequiredService<IInventoryService>();
@@ -70,35 +109,15 @@ public partial class App : Application
             WaiterService = ServiceProvider.GetRequiredService<IWaiterService>();
             ReconciliationService = ServiceProvider.GetRequiredService<InventoryReconciliationService>();
 
-            Logger.LogInformation("=== RestaurantManager Application Starting ===");
-
-            // Show Splash Welcome Screen first (unless headless test or screenshot mode)
-            Views.SplashWindow? splash = null;
-            DateTime splashStart = DateTime.UtcNow;
-            if (!e.Args.Contains("--verify") && !e.Args.Contains("-v") && !e.Args.Contains("--capture-orders") && !e.Args.Contains("--capture-waiter-prompt") && !e.Args.Contains("--capture-splash") && !e.Args.Contains("--capture-reports") && !e.Args.Contains("--preview-receipt") && !e.Args.Contains("--inspect-branding") && !e.Args.Contains("--test-dashboard") && !e.Args.Contains("--generate-default-db"))
-            {
-                splash = new Views.SplashWindow();
-                splash.Show();
-                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
-                splash.UpdateStatus("Initializing database & local services...");
-            }
-
-            // 1. Verify database integrity & auto-recover if corrupt from power outage/disk failure
-            splash?.UpdateStatus("Checking database integrity & disaster recovery...");
-            if (Services.DatabaseRecoveryService.AutoRecoverIfCorrupted(DbContext.DbPath, out var recoveryNotice))
-            {
-                Logger?.LogWarning("Database Disaster Recovery executed: {Notice}", recoveryNotice);
-            }
-
-            // 2. Enable WAL mode for high durability
+            // 2. Enable WAL mode & busy timeout for high durability & concurrency
             DbContext.EnableWalMode();
 
-            // 3. Create rolling automated daily backup
-            Services.DatabaseRecoveryService.CreateAutomaticDailyBackup(DbContext.DbPath);
-
-            // Initialize database schema & migrations
+            // 3. Initialize database schema & migrations before creating daily backup
             splash?.UpdateStatus("Checking database schema & migrations...");
             InitializeDatabase();
+
+            // 4. Create rolling automated daily backup using online WAL-safe backup API
+            Services.DatabaseRecoveryService.CreateAutomaticDailyBackup(DbContext.DbPath);
 
             // Check if verification mode requested
             if (e.Args.Contains("--verify") || e.Args.Contains("-v"))
@@ -451,77 +470,10 @@ public partial class App : Application
                 if (File.Exists(tempDbPath)) File.Delete(tempDbPath);
 
                 var optBuilder = new DbContextOptionsBuilder<RestaurantDbContext>();
-                optBuilder.UseSqlite($"Data Source={tempDbPath}");
+                optBuilder.UseSqlite(RestaurantDbContext.BuildConnectionString(tempDbPath, pooling: false, defaultTimeout: 15));
                 using (var cleanDb = new RestaurantDbContext(optBuilder.Options))
                 {
                     cleanDb.Database.EnsureCreated();
-
-                    cleanDb.Database.ExecuteSqlRaw(@"
-                        CREATE TABLE IF NOT EXISTS Categories (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            Name TEXT NOT NULL DEFAULT '',
-                            Icon TEXT NOT NULL DEFAULT '🏷',
-                            Color TEXT NOT NULL DEFAULT '#667eea',
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS Departments (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            Name TEXT NOT NULL DEFAULT '',
-                            Icon TEXT NOT NULL DEFAULT '🏢',
-                            Color TEXT NOT NULL DEFAULT '#667eea',
-                            Description TEXT NOT NULL DEFAULT '',
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS SubCategories (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            Name TEXT NOT NULL DEFAULT '',
-                            CategoryId INTEGER NOT NULL DEFAULT 0,
-                            Icon TEXT NOT NULL DEFAULT '🏷',
-                            SortOrder INTEGER NOT NULL DEFAULT 0,
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS CategoryDepartments (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            CategoryId INTEGER NOT NULL,
-                            DepartmentId INTEGER NOT NULL,
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS UserDepartments (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            UserId INTEGER NOT NULL,
-                            DepartmentId INTEGER NOT NULL,
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS Waiters (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            Code TEXT NOT NULL DEFAULT '',
-                            Name TEXT NOT NULL DEFAULT '',
-                            Phone TEXT NOT NULL DEFAULT '',
-                            IsActive INTEGER NOT NULL DEFAULT 1,
-                            CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                        CREATE TABLE IF NOT EXISTS DailyStockSnapshots (
-                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            SnapshotDate TEXT NOT NULL,
-                            InventoryItemId INTEGER NOT NULL,
-                            OpeningStock INTEGER NOT NULL DEFAULT 0,
-                            AddedStock INTEGER NOT NULL DEFAULT 0,
-                            SoldQuantity INTEGER NOT NULL DEFAULT 0,
-                            ClosingStock INTEGER NOT NULL DEFAULT 0,
-                            PhysicalCount INTEGER,
-                            Variance INTEGER,
-                            Notes TEXT,
-                            Department TEXT NOT NULL DEFAULT 'Lounge',
-                            RecordedAt TEXT NOT NULL DEFAULT '0001-01-01'
-                        );
-                    ");
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE OrderItems ADD COLUMN ImagePath TEXT;"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE OrderItems ADD COLUMN MenuItemId INTEGER;"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE OrderItems ADD COLUMN CostPrice TEXT NOT NULL DEFAULT '0';"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN WaiterId INTEGER;"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN WaiterName TEXT;"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN WelcomeBgColorOverlay TEXT NOT NULL DEFAULT '#85ff5722';"); } catch { }
-                    try { cleanDb.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN LoginHeroOverlayColor TEXT NOT NULL DEFAULT '#85ff5722';"); } catch { }
 
                     // 1. Default Users (dev@tamas.com and admin@tamas.com only)
                     var defaultUsers = new[]
@@ -620,7 +572,8 @@ public partial class App : Application
                 }
 
                 // Checkpoint and VACUUM into clean standalone SQLite database
-                using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tempDbPath}"))
+                using (var conn = new Microsoft.Data.Sqlite.SqliteConnection(
+                    RestaurantDbContext.BuildConnectionString(tempDbPath, pooling: false, defaultTimeout: 15)))
                 {
                     conn.Open();
                     using var cmd = conn.CreateCommand();
@@ -635,10 +588,6 @@ public partial class App : Application
                 if (Directory.Exists(Path.GetDirectoryName(publishPath)))
                 {
                     File.Copy(tempDbPath, publishPath, true);
-                }
-                if (!string.IsNullOrEmpty(DbContext?.DbPath))
-                {
-                    try { File.Copy(tempDbPath, DbContext.DbPath, true); } catch { }
                 }
                 try { File.Delete(tempDbPath); } catch { }
 
@@ -870,7 +819,14 @@ public partial class App : Application
         catch (Exception ex)
         {
             Logger?.LogError(ex, "Application startup failed");
-            MessageBox.Show($"Startup error: {ex.Message}\n\nCheck logs for details.", 
+            bool isHeadlessCli = e.Args.Any(a => a.StartsWith("--", StringComparison.Ordinal) || a == "-v");
+            if (isHeadlessCli)
+            {
+                Console.Error.WriteLine($"Startup error: {ex}");
+                Environment.Exit(1);
+                return;
+            }
+            MessageBox.Show($"Startup error: {ex.Message}\n\nCheck logs for details.",
                 "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
@@ -900,9 +856,72 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         Logger?.LogInformation("=== RestaurantManager Application Closing ===");
+        try
+        {
+            _syncTimer?.Stop();
+            _syncTimer?.Dispose();
+            _syncTimer = null;
+        }
+        catch { }
         DbContext?.Dispose();
         (ServiceProvider as IDisposable)?.Dispose();
+        RestaurantDbContext.CheckpointAndCloseAll(RestaurantDbContext.GetDefaultDbPath());
         base.OnExit(e);
+    }
+
+    private static void EnsureColumn(RestaurantDbContext db, string tableName, string columnName, string columnDefinition)
+    {
+        try
+        {
+            var conn = db.Database.GetDbConnection();
+            bool openedHere = conn.State != System.Data.ConnectionState.Open;
+            if (openedHere) conn.Open();
+            try
+            {
+                bool exists = false;
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = $"PRAGMA table_info([{tableName}]);";
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        var existingCol = reader["name"]?.ToString();
+                        if (string.Equals(existingCol, columnName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!exists)
+                {
+                    using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = $"ALTER TABLE [{tableName}] ADD COLUMN [{columnName}] {columnDefinition};";
+                    alterCmd.ExecuteNonQuery();
+                }
+            }
+            finally
+            {
+                if (openedHere) conn.Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogWarning(ex, "EnsureColumn skipped for {Table}.{Column}", tableName, columnName);
+        }
+    }
+
+    private static void SafeExecuteSql(RestaurantDbContext db, string sql, string label)
+    {
+        try
+        {
+            db.Database.ExecuteSqlRaw(sql);
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogWarning(ex, "Database maintenance step skipped ({Label})", label);
+        }
     }
 
     private void InitializeDatabase()
@@ -920,6 +939,8 @@ public partial class App : Application
                     Name TEXT NOT NULL DEFAULT '',
                     Icon TEXT NOT NULL DEFAULT '🏷',
                     Color TEXT NOT NULL DEFAULT '#667eea',
+                    SortOrder INTEGER NOT NULL DEFAULT 0,
+                    DepartmentId INTEGER,
                     CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
                 );
                 CREATE TABLE IF NOT EXISTS Departments (
@@ -927,6 +948,7 @@ public partial class App : Application
                     Name TEXT NOT NULL DEFAULT '',
                     Icon TEXT NOT NULL DEFAULT '🏢',
                     Color TEXT NOT NULL DEFAULT '#667eea',
+                    Description TEXT NOT NULL DEFAULT '',
                     CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
                 );
                 CREATE TABLE IF NOT EXISTS UserDepartments (
@@ -982,15 +1004,15 @@ public partial class App : Application
                     Date TEXT NOT NULL DEFAULT '0001-01-01',
                     InventoryItemId INTEGER NOT NULL DEFAULT 0,
                     ItemName TEXT NOT NULL DEFAULT '',
-                    Category TEXT NOT NULL DEFAULT '',
                     OpeningStock INTEGER NOT NULL DEFAULT 0,
-                    UnitsAdded INTEGER NOT NULL DEFAULT 0,
-                    UnitsSold INTEGER NOT NULL DEFAULT 0,
-                    UnitsWasted INTEGER NOT NULL DEFAULT 0,
+                    AddedStock INTEGER NOT NULL DEFAULT 0,
+                    QuantitySold INTEGER NOT NULL DEFAULT 0,
+                    WastageOrDamage INTEGER NOT NULL DEFAULT 0,
                     ClosingStock INTEGER NOT NULL DEFAULT 0,
                     UnitPrice TEXT NOT NULL DEFAULT '0',
-                    CostPrice TEXT NOT NULL DEFAULT '0',
-                    RecordedAt TEXT NOT NULL DEFAULT '0001-01-01'
+                    ActualRevenue TEXT NOT NULL DEFAULT '0',
+                    AuditorNotes TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT '0001-01-01'
                 );
             ");
 
@@ -1016,6 +1038,7 @@ public partial class App : Application
                             Quantity INTEGER NOT NULL DEFAULT 0,
                             Price TEXT NOT NULL DEFAULT '0',
                             Notes TEXT,
+                            ImagePath TEXT,
                             CreatedAt TEXT NOT NULL DEFAULT '0001-01-01',
                             FOREIGN KEY (OrderId) REFERENCES Orders(Id) ON DELETE CASCADE,
                             FOREIGN KEY (InventoryItemId) REFERENCES InventoryItems(Id) ON DELETE SET NULL
@@ -1024,147 +1047,202 @@ public partial class App : Application
                 }
             }
 
-            // Migrate BrandingSettings columns
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ReceiptHeader TEXT NOT NULL DEFAULT '';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ReceiptFooter TEXT NOT NULL DEFAULT 'Thank you for your patronage!';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN PrintLogoOnReceipt INTEGER NOT NULL DEFAULT 1;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ShowDemoLogin INTEGER NOT NULL DEFAULT 0;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN TrademarkText TEXT NOT NULL DEFAULT 'Built by imax Digital Fusion - 2348033697365';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN TitleBarColor TEXT NOT NULL DEFAULT '#667eea';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN TitleBarBackgroundColor TEXT NOT NULL DEFAULT '#ffffff';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ProductCardSize TEXT NOT NULL DEFAULT 'medium';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN EnabledPaymentMethods TEXT NOT NULL DEFAULT 'cash,transfer,pos,cash_transfer,cash_pos';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ProductCardFontSize INTEGER NOT NULL DEFAULT 0;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN ProductCardFontWeight TEXT NOT NULL DEFAULT 'SemiBold';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN CategoryTabSize TEXT NOT NULL DEFAULT 'medium';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN SidebarBgColor TEXT NOT NULL DEFAULT '#f8fafc';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN SidebarTextColor TEXT NOT NULL DEFAULT '#334155';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN SidebarBgImagePath TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN SidebarNavActiveColor TEXT NOT NULL DEFAULT '#667eea';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN WelcomeBgColor TEXT NOT NULL DEFAULT '#ffffff';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN WelcomeTextColor TEXT NOT NULL DEFAULT '#0f172a';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN WelcomeBgImagePath TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN LoginButtonText TEXT NOT NULL DEFAULT 'Sign In';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN EmailLabel TEXT NOT NULL DEFAULT 'EMAIL';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN PasswordLabel TEXT NOT NULL DEFAULT 'PASSWORD';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN QuickLoginTitle TEXT NOT NULL DEFAULT 'QUICK LOGIN';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN PasswordHintText TEXT NOT NULL DEFAULT 'Password for all: password';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN FeaturePill1 TEXT NOT NULL DEFAULT '📋 Orders';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN FeaturePill2 TEXT NOT NULL DEFAULT '📦 Inventory';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN FeaturePill3 TEXT NOT NULL DEFAULT '📊 Reports';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN FeaturePillBgColor TEXT NOT NULL DEFAULT '#ffffff10';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN FeaturePillTextColor TEXT NOT NULL DEFAULT '#b0b0d0';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN UpdateCheckUrl TEXT NOT NULL DEFAULT 'https://gist.githubusercontent.com/sireebos/48bb09c778e714e8182597986240d5e9/raw/2c3f82c10c7227183c2eaf0589fc6f51aee3ece4/version.json';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE BrandingSettings ADD COLUMN LoginHeroOverlayColor TEXT NOT NULL DEFAULT '#85ff5722';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Categories ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Users ADD COLUMN Department TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN PaymentMethod TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN TableNumber TEXT NOT NULL DEFAULT '';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN TableId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN WaiterId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE Orders ADD COLUMN WaiterName TEXT NOT NULL DEFAULT '';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN Category TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN SubCategory TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN Description TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN Sku TEXT NOT NULL DEFAULT '';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN CategoryId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN ImagePath TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN ImageEmoji TEXT NOT NULL DEFAULT '🍹';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN Unit TEXT NOT NULL DEFAULT 'Bottle';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN CostPrice TEXT NOT NULL DEFAULT '0';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN MinLevel INTEGER NOT NULL DEFAULT 5;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN ReorderQuantity INTEGER NOT NULL DEFAULT 0;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN Quantity INTEGER NOT NULL DEFAULT 0;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN CreatedAt TEXT NOT NULL DEFAULT '0001-01-01';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE InventoryItems ADD COLUMN UpdatedAt TEXT NOT NULL DEFAULT '0001-01-01';"); } catch { }
+            // Ensure every mapped EF Core column exists (zero runtime "no such column" crashes)
+            EnsureColumn(DbContext, "BrandingSettings", "LogoEmoji", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "LogoImagePath", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "BusinessNameLine1", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "BusinessNameLine2", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "Tagline", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "Description", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "CopyrightText", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeTitle", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeSubtitle", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "WindowTitle", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "CurrencySymbol", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "CurrencyCode", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "CurrencyPosition", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "ThousandsSeparator", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "DecimalSeparator", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "DecimalPlaces", "INTEGER NOT NULL DEFAULT 2");
+            EnsureColumn(DbContext, "BrandingSettings", "Card1Color1", "TEXT DEFAULT '#ff5722'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card1Color2", "TEXT DEFAULT '#e64a19'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card2Color1", "TEXT DEFAULT '#18181b'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card2Color2", "TEXT DEFAULT '#27272a'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card3Color1", "TEXT DEFAULT '#10b981'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card3Color2", "TEXT DEFAULT '#059669'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card4Color1", "TEXT DEFAULT '#f59e0b'");
+            EnsureColumn(DbContext, "BrandingSettings", "Card4Color2", "TEXT DEFAULT '#d97706'");
+            EnsureColumn(DbContext, "BrandingSettings", "CardTextColor", "TEXT DEFAULT '#ffffff'");
+            EnsureColumn(DbContext, "BrandingSettings", "ReceiptHeader", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "BrandingSettings", "ReceiptFooter", "TEXT NOT NULL DEFAULT 'Thank you for your patronage!'");
+            EnsureColumn(DbContext, "BrandingSettings", "PrintLogoOnReceipt", "INTEGER NOT NULL DEFAULT 1");
+            EnsureColumn(DbContext, "BrandingSettings", "ShowDemoLogin", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "BrandingSettings", "TrademarkText", "TEXT NOT NULL DEFAULT 'Built by imax Digital Fusion - 2348033697365'");
+            EnsureColumn(DbContext, "BrandingSettings", "TitleBarColor", "TEXT NOT NULL DEFAULT '#ff5722'");
+            EnsureColumn(DbContext, "BrandingSettings", "TitleBarBackgroundColor", "TEXT NOT NULL DEFAULT '#ffffff'");
+            EnsureColumn(DbContext, "BrandingSettings", "ProductCardSize", "TEXT NOT NULL DEFAULT 'medium'");
+            EnsureColumn(DbContext, "BrandingSettings", "EnabledPaymentMethods", "TEXT NOT NULL DEFAULT 'cash,transfer,pos,cash_transfer,cash_pos'");
+            EnsureColumn(DbContext, "BrandingSettings", "ProductCardFontSize", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "BrandingSettings", "ProductCardFontWeight", "TEXT NOT NULL DEFAULT 'SemiBold'");
+            EnsureColumn(DbContext, "BrandingSettings", "CategoryTabSize", "TEXT NOT NULL DEFAULT 'medium'");
+            EnsureColumn(DbContext, "BrandingSettings", "SidebarBgColor", "TEXT NOT NULL DEFAULT '#f8fafc'");
+            EnsureColumn(DbContext, "BrandingSettings", "SidebarTextColor", "TEXT NOT NULL DEFAULT '#334155'");
+            EnsureColumn(DbContext, "BrandingSettings", "SidebarBgImagePath", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "SidebarNavActiveColor", "TEXT NOT NULL DEFAULT '#ff5722'");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeBgColor", "TEXT NOT NULL DEFAULT '#ffffff'");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeTextColor", "TEXT NOT NULL DEFAULT '#0f172a'");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeBgImagePath", "TEXT");
+            EnsureColumn(DbContext, "BrandingSettings", "WelcomeBgColorOverlay", "TEXT NOT NULL DEFAULT '#85ff5722'");
+            EnsureColumn(DbContext, "BrandingSettings", "LoginButtonText", "TEXT NOT NULL DEFAULT 'Sign In'");
+            EnsureColumn(DbContext, "BrandingSettings", "EmailLabel", "TEXT NOT NULL DEFAULT 'EMAIL'");
+            EnsureColumn(DbContext, "BrandingSettings", "PasswordLabel", "TEXT NOT NULL DEFAULT 'PASSWORD'");
+            EnsureColumn(DbContext, "BrandingSettings", "QuickLoginTitle", "TEXT NOT NULL DEFAULT 'QUICK LOGIN'");
+            EnsureColumn(DbContext, "BrandingSettings", "PasswordHintText", "TEXT NOT NULL DEFAULT 'Password for all: password'");
+            EnsureColumn(DbContext, "BrandingSettings", "FeaturePill1", "TEXT NOT NULL DEFAULT '📋 Orders'");
+            EnsureColumn(DbContext, "BrandingSettings", "FeaturePill2", "TEXT NOT NULL DEFAULT '📦 Inventory'");
+            EnsureColumn(DbContext, "BrandingSettings", "FeaturePill3", "TEXT NOT NULL DEFAULT '📊 Reports'");
+            EnsureColumn(DbContext, "BrandingSettings", "FeaturePillBgColor", "TEXT NOT NULL DEFAULT '#ffffff10'");
+            EnsureColumn(DbContext, "BrandingSettings", "FeaturePillTextColor", "TEXT NOT NULL DEFAULT '#b0b0d0'");
+            EnsureColumn(DbContext, "BrandingSettings", "UpdateCheckUrl", $"TEXT NOT NULL DEFAULT '{BrandingSettings.DefaultGitHubUpdateUrl}'");
+            EnsureColumn(DbContext, "BrandingSettings", "LoginHeroOverlayColor", "TEXT NOT NULL DEFAULT '#85ff5722'");
+            EnsureColumn(DbContext, "BrandingSettings", "UpdatedAt", "TEXT DEFAULT '0001-01-01'");
 
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN Category TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN SubCategory TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN Description TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN CategoryId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN InventoryItemId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN ImageEmoji TEXT NOT NULL DEFAULT '🍲';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN ImagePath TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN Price TEXT NOT NULL DEFAULT '0';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN IsAvailable INTEGER NOT NULL DEFAULT 1;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN CreatedAt TEXT NOT NULL DEFAULT '0001-01-01';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE MenuItems ADD COLUMN UpdatedAt TEXT NOT NULL DEFAULT '0001-01-01';"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE OrderItems ADD COLUMN ImagePath TEXT;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE OrderItems ADD COLUMN MenuItemId INTEGER;"); } catch { }
-            try { DbContext.Database.ExecuteSqlRaw("ALTER TABLE DailyStockSnapshots ADD COLUMN RecordedAt TEXT NOT NULL DEFAULT '0001-01-01';"); } catch { }
+            EnsureColumn(DbContext, "Categories", "SortOrder", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "Categories", "DepartmentId", "INTEGER");
+            EnsureColumn(DbContext, "Departments", "Description", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "Users", "Department", "TEXT");
+            EnsureColumn(DbContext, "Users", "CreatedAt", "TEXT");
+            EnsureColumn(DbContext, "Users", "UpdatedAt", "TEXT");
 
-            // Auto-heal any legacy NULL values that cause ADO.NET/EF Core "Data is NULL at ordinal X" exceptions
-            try
-            {
-                DbContext.Database.ExecuteSqlRaw(@"
-                    UPDATE Orders SET UpdatedAt = COALESCE(UpdatedAt, CreatedAt, datetime('now')) WHERE UpdatedAt IS NULL;
-                    UPDATE Orders SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
-                    UPDATE Orders SET TableNumber = COALESCE(TableNumber, '') WHERE TableNumber IS NULL;
-                    UPDATE Orders SET WaiterName = COALESCE(WaiterName, '') WHERE WaiterName IS NULL;
-                    UPDATE Orders SET IsSynced = COALESCE(IsSynced, 0) WHERE IsSynced IS NULL;
-                    UPDATE Orders SET Status = COALESCE(Status, 'completed') WHERE Status IS NULL;
-                    UPDATE Orders SET Total = COALESCE(Total, 0) WHERE Total IS NULL;
+            EnsureColumn(DbContext, "Orders", "PaymentMethod", "TEXT");
+            EnsureColumn(DbContext, "Orders", "TableNumber", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "Orders", "TableId", "INTEGER");
+            EnsureColumn(DbContext, "Orders", "UserId", "INTEGER");
+            EnsureColumn(DbContext, "Orders", "WaiterId", "INTEGER");
+            EnsureColumn(DbContext, "Orders", "WaiterName", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "Orders", "Notes", "TEXT");
+            EnsureColumn(DbContext, "Orders", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+            EnsureColumn(DbContext, "Orders", "UpdatedAt", "TEXT");
+            EnsureColumn(DbContext, "Orders", "IsSynced", "INTEGER NOT NULL DEFAULT 0");
 
-                    UPDATE InventoryItems SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
-                    UPDATE InventoryItems SET UpdatedAt = COALESCE(UpdatedAt, datetime('now')) WHERE UpdatedAt IS NULL;
-                    UPDATE InventoryItems SET Sku = COALESCE(Sku, '') WHERE Sku IS NULL;
-                    UPDATE InventoryItems SET ImageEmoji = COALESCE(ImageEmoji, '🍹') WHERE ImageEmoji IS NULL;
-                    UPDATE InventoryItems SET Unit = COALESCE(Unit, 'Bottle') WHERE Unit IS NULL;
-                    UPDATE InventoryItems SET Quantity = COALESCE(Quantity, 0) WHERE Quantity IS NULL;
-                    UPDATE InventoryItems SET CostPrice = COALESCE(CostPrice, 0) WHERE CostPrice IS NULL;
-                    UPDATE InventoryItems SET MinLevel = COALESCE(MinLevel, 5) WHERE MinLevel IS NULL;
-                    UPDATE InventoryItems SET ReorderQuantity = COALESCE(ReorderQuantity, 0) WHERE ReorderQuantity IS NULL;
+            EnsureColumn(DbContext, "InventoryItems", "Category", "TEXT");
+            EnsureColumn(DbContext, "InventoryItems", "SubCategory", "TEXT");
+            EnsureColumn(DbContext, "InventoryItems", "Description", "TEXT");
+            EnsureColumn(DbContext, "InventoryItems", "Sku", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "InventoryItems", "CategoryId", "INTEGER");
+            EnsureColumn(DbContext, "InventoryItems", "ImagePath", "TEXT");
+            EnsureColumn(DbContext, "InventoryItems", "ImageEmoji", "TEXT NOT NULL DEFAULT '🍹'");
+            EnsureColumn(DbContext, "InventoryItems", "Unit", "TEXT NOT NULL DEFAULT 'Bottle'");
+            EnsureColumn(DbContext, "InventoryItems", "CostPrice", "TEXT NOT NULL DEFAULT '0'");
+            EnsureColumn(DbContext, "InventoryItems", "MinLevel", "INTEGER NOT NULL DEFAULT 5");
+            EnsureColumn(DbContext, "InventoryItems", "ReorderQuantity", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "InventoryItems", "Quantity", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "InventoryItems", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+            EnsureColumn(DbContext, "InventoryItems", "UpdatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
 
-                    UPDATE OrderItems SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
-                    UPDATE OrderItems SET Quantity = COALESCE(Quantity, 1) WHERE Quantity IS NULL;
-                    UPDATE OrderItems SET Price = COALESCE(Price, '0') WHERE Price IS NULL;
-                    UPDATE OrderItems SET CostPrice = COALESCE(CostPrice, '0') WHERE CostPrice IS NULL;
+            EnsureColumn(DbContext, "MenuItems", "Category", "TEXT");
+            EnsureColumn(DbContext, "MenuItems", "SubCategory", "TEXT");
+            EnsureColumn(DbContext, "MenuItems", "Description", "TEXT");
+            EnsureColumn(DbContext, "MenuItems", "CategoryId", "INTEGER");
+            EnsureColumn(DbContext, "MenuItems", "InventoryItemId", "INTEGER");
+            EnsureColumn(DbContext, "MenuItems", "ImageEmoji", "TEXT NOT NULL DEFAULT '🍲'");
+            EnsureColumn(DbContext, "MenuItems", "ImagePath", "TEXT");
+            EnsureColumn(DbContext, "MenuItems", "Price", "TEXT NOT NULL DEFAULT '0'");
+            EnsureColumn(DbContext, "MenuItems", "IsAvailable", "INTEGER NOT NULL DEFAULT 1");
+            EnsureColumn(DbContext, "MenuItems", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+            EnsureColumn(DbContext, "MenuItems", "UpdatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
 
-                    UPDATE BrandingSettings SET
-                        CategoryTabSize = COALESCE(CategoryTabSize, 'medium'),
-                        ProductCardSize = COALESCE(ProductCardSize, 'medium'),
-                        ProductCardFontWeight = COALESCE(ProductCardFontWeight, 'SemiBold'),
-                        ProductCardFontSize = COALESCE(ProductCardFontSize, 0),
-                        EnabledPaymentMethods = COALESCE(EnabledPaymentMethods, 'cash,transfer,pos,cash_transfer,cash_pos'),
-                        ReceiptHeader = CASE 
-                            WHEN ReceiptHeader IS NULL OR ReceiptHeader = '' OR ReceiptHeader LIKE '%AIRPORT ROAD%' OR ReceiptHeader LIKE '%Victoria Island%'
-                            THEN '153 Benin auchi road eyaen quarters' || char(10) || 'TEL: +234 813 216 7507'
-                            ELSE ReceiptHeader
-                        END,
-                        ReceiptFooter = COALESCE(ReceiptFooter, 'Thank you for your patronage!' || char(10) || 'Please visit us again.'),
-                        TrademarkText = COALESCE(TrademarkText, 'Built by imax Digital Fusion - 2348033697365'),
-                        PrintLogoOnReceipt = COALESCE(PrintLogoOnReceipt, 1),
-                        ShowDemoLogin = COALESCE(ShowDemoLogin, 0),
-                        TitleBarColor = COALESCE(TitleBarColor, '#ff5722'),
-                        TitleBarBackgroundColor = COALESCE(TitleBarBackgroundColor, '#ffffff'),
-                        SidebarBgColor = COALESCE(SidebarBgColor, '#f8fafc'),
-                        SidebarTextColor = COALESCE(SidebarTextColor, '#334155'),
-                        SidebarNavActiveColor = COALESCE(SidebarNavActiveColor, '#ff5722'),
-                        WelcomeBgColor = COALESCE(WelcomeBgColor, '#ffffff'),
-                        WelcomeTextColor = COALESCE(WelcomeTextColor, '#0f172a'),
-                        WelcomeBgColorOverlay = COALESCE(WelcomeBgColorOverlay, '#85ff5722'),
-                        LoginHeroOverlayColor = COALESCE(LoginHeroOverlayColor, '#85ff5722'),
-                        CurrencySymbol = COALESCE(CurrencySymbol, '₦'),
-                        CurrencyCode = COALESCE(CurrencyCode, 'NGN'),
-                        CurrencyPosition = COALESCE(CurrencyPosition, 'before'),
-                        ThousandsSeparator = COALESCE(ThousandsSeparator, ','),
-                        DecimalSeparator = COALESCE(DecimalSeparator, '.'),
-                        DecimalPlaces = COALESCE(DecimalPlaces, 2),
-                        Card1Color1 = COALESCE(Card1Color1, '#ff5722'),
-                        Card1Color2 = COALESCE(Card1Color2, '#e64a19'),
-                        Card2Color1 = COALESCE(Card2Color1, '#18181b'),
-                        Card2Color2 = COALESCE(Card2Color2, '#27272a'),
-                        Card3Color1 = COALESCE(Card3Color1, '#10b981'),
-                        Card3Color2 = COALESCE(Card3Color2, '#059669'),
-                        Card4Color1 = COALESCE(Card4Color1, '#f59e0b'),
-                        Card4Color2 = COALESCE(Card4Color2, '#d97706'),
-                        CardTextColor = COALESCE(CardTextColor, '#ffffff'),
-                        UpdatedAt = COALESCE(UpdatedAt, datetime('now'));
-                ");
-            }
-            catch { }
+            EnsureColumn(DbContext, "OrderItems", "ImagePath", "TEXT");
+            EnsureColumn(DbContext, "OrderItems", "Notes", "TEXT");
+            EnsureColumn(DbContext, "OrderItems", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+
+            EnsureColumn(DbContext, "DailyStockSnapshots", "Date", "TEXT NOT NULL DEFAULT '0001-01-01'");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "ItemName", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "OpeningStock", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "AddedStock", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "QuantitySold", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "WastageOrDamage", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "ClosingStock", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "UnitPrice", "TEXT NOT NULL DEFAULT '0'");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "ActualRevenue", "TEXT NOT NULL DEFAULT '0'");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "AuditorNotes", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(DbContext, "DailyStockSnapshots", "CreatedAt", "TEXT NOT NULL DEFAULT '0001-01-01'");
+
+            // Auto-heal any legacy NULL values in isolated per-table batches (one table failure cannot abort another)
+            SafeExecuteSql(DbContext, @"
+                UPDATE Orders SET UpdatedAt = COALESCE(UpdatedAt, CreatedAt, datetime('now')) WHERE UpdatedAt IS NULL;
+                UPDATE Orders SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
+                UPDATE Orders SET TableNumber = COALESCE(TableNumber, '') WHERE TableNumber IS NULL;
+                UPDATE Orders SET WaiterName = COALESCE(WaiterName, '') WHERE WaiterName IS NULL;
+                UPDATE Orders SET IsSynced = COALESCE(IsSynced, 0) WHERE IsSynced IS NULL;
+                UPDATE Orders SET Status = COALESCE(Status, 'completed') WHERE Status IS NULL;
+                UPDATE Orders SET Total = COALESCE(Total, 0) WHERE Total IS NULL;", "Orders NULL healing");
+
+            SafeExecuteSql(DbContext, @"
+                UPDATE InventoryItems SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
+                UPDATE InventoryItems SET UpdatedAt = COALESCE(UpdatedAt, datetime('now')) WHERE UpdatedAt IS NULL;
+                UPDATE InventoryItems SET Sku = COALESCE(Sku, '') WHERE Sku IS NULL;
+                UPDATE InventoryItems SET ImageEmoji = COALESCE(ImageEmoji, '🍹') WHERE ImageEmoji IS NULL;
+                UPDATE InventoryItems SET Unit = COALESCE(Unit, 'Bottle') WHERE Unit IS NULL;
+                UPDATE InventoryItems SET Quantity = COALESCE(Quantity, 0) WHERE Quantity IS NULL;
+                UPDATE InventoryItems SET CostPrice = COALESCE(CostPrice, 0) WHERE CostPrice IS NULL;
+                UPDATE InventoryItems SET MinLevel = COALESCE(MinLevel, 5) WHERE MinLevel IS NULL;
+                UPDATE InventoryItems SET ReorderQuantity = COALESCE(ReorderQuantity, 0) WHERE ReorderQuantity IS NULL;", "InventoryItems NULL healing");
+
+            SafeExecuteSql(DbContext, @"
+                UPDATE OrderItems SET CreatedAt = COALESCE(CreatedAt, datetime('now')) WHERE CreatedAt IS NULL;
+                UPDATE OrderItems SET Quantity = COALESCE(Quantity, 1) WHERE Quantity IS NULL;
+                UPDATE OrderItems SET Price = COALESCE(Price, '0') WHERE Price IS NULL;", "OrderItems NULL healing");
+
+            SafeExecuteSql(DbContext, @"
+                UPDATE BrandingSettings SET
+                    CategoryTabSize = COALESCE(CategoryTabSize, 'medium'),
+                    ProductCardSize = COALESCE(ProductCardSize, 'medium'),
+                    ProductCardFontWeight = COALESCE(ProductCardFontWeight, 'SemiBold'),
+                    ProductCardFontSize = COALESCE(ProductCardFontSize, 0),
+                    EnabledPaymentMethods = COALESCE(EnabledPaymentMethods, 'cash,transfer,pos,cash_transfer,cash_pos'),
+                    ReceiptHeader = CASE 
+                        WHEN ReceiptHeader IS NULL OR ReceiptHeader = '' OR ReceiptHeader LIKE '%AIRPORT ROAD%' OR ReceiptHeader LIKE '%Victoria Island%'
+                        THEN '153 Benin auchi road eyaen quarters' || char(10) || 'TEL: +234 813 216 7507'
+                        ELSE ReceiptHeader
+                    END,
+                    ReceiptFooter = COALESCE(ReceiptFooter, 'Thank you for your patronage!' || char(10) || 'Please visit us again.'),
+                    TrademarkText = COALESCE(TrademarkText, 'Built by imax Digital Fusion - 2348033697365'),
+                    PrintLogoOnReceipt = COALESCE(PrintLogoOnReceipt, 1),
+                    ShowDemoLogin = COALESCE(ShowDemoLogin, 0),
+                    TitleBarColor = COALESCE(TitleBarColor, '#ff5722'),
+                    TitleBarBackgroundColor = COALESCE(TitleBarBackgroundColor, '#ffffff'),
+                    SidebarBgColor = COALESCE(SidebarBgColor, '#f8fafc'),
+                    SidebarTextColor = COALESCE(SidebarTextColor, '#334155'),
+                    SidebarNavActiveColor = COALESCE(SidebarNavActiveColor, '#ff5722'),
+                    WelcomeBgColor = COALESCE(WelcomeBgColor, '#ffffff'),
+                    WelcomeTextColor = COALESCE(WelcomeTextColor, '#0f172a'),
+                    WelcomeBgColorOverlay = COALESCE(WelcomeBgColorOverlay, '#85ff5722'),
+                    LoginHeroOverlayColor = COALESCE(LoginHeroOverlayColor, '#85ff5722'),
+                    CurrencySymbol = COALESCE(CurrencySymbol, '₦'),
+                    CurrencyCode = COALESCE(CurrencyCode, 'NGN'),
+                    CurrencyPosition = COALESCE(CurrencyPosition, 'before'),
+                    ThousandsSeparator = COALESCE(ThousandsSeparator, ','),
+                    DecimalSeparator = COALESCE(DecimalSeparator, '.'),
+                    DecimalPlaces = COALESCE(DecimalPlaces, 2),
+                    Card1Color1 = COALESCE(Card1Color1, '#ff5722'),
+                    Card1Color2 = COALESCE(Card1Color2, '#e64a19'),
+                    Card2Color1 = COALESCE(Card2Color1, '#18181b'),
+                    Card2Color2 = COALESCE(Card2Color2, '#27272a'),
+                    Card3Color1 = COALESCE(Card3Color1, '#10b981'),
+                    Card3Color2 = COALESCE(Card3Color2, '#059669'),
+                    Card4Color1 = COALESCE(Card4Color1, '#f59e0b'),
+                    Card4Color2 = COALESCE(Card4Color2, '#d97706'),
+                    CardTextColor = COALESCE(CardTextColor, '#ffffff'),
+                    UpdatedAt = COALESCE(UpdatedAt, datetime('now'));", "BrandingSettings NULL healing");
+            SafeExecuteSql(DbContext, $@"UPDATE BrandingSettings SET UpdateCheckUrl = '{BrandingSettings.DefaultGitHubUpdateUrl}'
+                WHERE UpdateCheckUrl IS NULL
+                   OR TRIM(UpdateCheckUrl) = ''
+                   OR UpdateCheckUrl LIKE '%tanzahost.com%'
+                   OR UpdateCheckUrl LIKE '%48bb09c778e714e8182597986240d5e9%';", "BrandingSettings UpdateCheckUrl migration");
 
             SeedDatabase();
+            DbContext.ChangeTracker.Clear();
         }
         catch (Exception ex)
         {
@@ -1180,7 +1258,7 @@ public partial class App : Application
         {
             Logger?.LogInformation("Starting database seeding...");
 
-            // Ensure Default Users Exist (Only dev@tamas.com and admin@tamas.com by default)
+            // Ensure Default Users Exist (dev@tamas.com and admin@tamas.com) without deleting client-created staff/cashiers
             var defaultUsers = new[]
             {
                 new User { Name = "Developer", Email = "dev@tamas.com", Password = "@June41988", Role = "developer", Status = "active", Department = "Lounge" },
@@ -1204,13 +1282,18 @@ public partial class App : Application
                 }
             }
 
-            // Remove former demo accounts from legacy databases so only dev@tamas.com and admin@tamas.com remain
-            var legacyUsers = DbContext.Users
-                .Where(u => u.Email.ToLower() != "dev@tamas.com" && u.Email.ToLower() != "admin@tamas.com")
+            // Only purge former template demo accounts (@restaurant.test / demo@tamas.com); preserve all client-created accounts
+            var legacyDemoUsers = DbContext.Users
+                .Where(u => u.Email.ToLower().EndsWith("@restaurant.test") || u.Email.ToLower() == "demo@tamas.com")
                 .ToList();
-            if (legacyUsers.Count > 0)
+            if (legacyDemoUsers.Count > 0)
             {
-                DbContext.Users.RemoveRange(legacyUsers);
+                var demoIds = legacyDemoUsers.Select(u => u.Id).ToHashSet();
+                var affectedOrders = DbContext.Orders.Where(o => o.UserId.HasValue && demoIds.Contains(o.UserId.Value)).ToList();
+                foreach (var o in affectedOrders) o.UserId = null;
+                DbContext.SaveChanges();
+
+                DbContext.Users.RemoveRange(legacyDemoUsers);
             }
             DbContext.SaveChanges();
 
@@ -1232,135 +1315,101 @@ public partial class App : Application
             }
 
             // ====================================================================
-            // STRICT LOUNGE-ONLY DATABASE NORMALIZATION & SEEDING
+            // NON-DESTRUCTIVE LOUNGE DATABASE INITIALIZATION
             // ====================================================================
             // 1. Ensure Lounge Department exists
             var loungeDept = DbContext.Departments.FirstOrDefault(d => d.Name == "Lounge");
             if (loungeDept == null)
             {
-                loungeDept = new Department { Name = "Lounge", Icon = "??", Color = "#ff5722", Description = "Tama's Palace Lounge" };
+                loungeDept = new Department { Name = "Lounge", Icon = "🍸", Color = "#ff5722", Description = "Tama's Palace Lounge" };
                 DbContext.Departments.Add(loungeDept);
                 DbContext.SaveChanges();
             }
 
-            // 2. Ensure only single "Lounge" category exists
+            // 2. Ensure default "Lounge" category exists
             var loungeCat = DbContext.Categories.FirstOrDefault(c => c.Name == "Lounge");
             if (loungeCat == null)
             {
-                loungeCat = new Category { Name = "Lounge", Icon = "??", Color = "#ff5722", SortOrder = 1, DepartmentId = loungeDept.Id };
+                loungeCat = new Category { Name = "Lounge", Icon = "🍸", Color = "#ff5722", SortOrder = 1, DepartmentId = loungeDept.Id };
                 DbContext.Categories.Add(loungeCat);
                 DbContext.SaveChanges();
             }
             else
             {
-                loungeCat.DepartmentId = loungeDept.Id;
-                loungeCat.Color = "#ff5722";
-                loungeCat.Icon = "??";
+                bool catChanged = false;
+                if (loungeCat.DepartmentId != loungeDept.Id) { loungeCat.DepartmentId = loungeDept.Id; catChanged = true; }
+                if (loungeCat.Color != "#ff5722") { loungeCat.Color = "#ff5722"; catChanged = true; }
+                if (loungeCat.Icon == "??" || string.IsNullOrWhiteSpace(loungeCat.Icon)) { loungeCat.Icon = "🍸"; catChanged = true; }
+                if (catChanged) DbContext.SaveChanges();
+            }
+
+            // Clean up any leftover automated verification test artifacts
+            var staleTestCategories = DbContext.Categories.Where(c => c.Name == "Test Spirits").ToList();
+            if (staleTestCategories.Any())
+            {
+                var testCatIds = staleTestCategories.Select(c => c.Id).ToList();
+                var testSubs = DbContext.SubCategories.Where(sc => testCatIds.Contains(sc.CategoryId)).ToList();
+                if (testSubs.Any()) DbContext.SubCategories.RemoveRange(testSubs);
+                DbContext.Categories.RemoveRange(staleTestCategories);
                 DbContext.SaveChanges();
             }
 
-            // Permanently remove all non-Lounge categories from database
-            var nonLoungeCategories = DbContext.Categories.Where(c => c.Id != loungeCat.Id).ToList();
-            if (nonLoungeCategories.Any())
+            // 3. Seed catalog items ONLY when empty (never wipe existing client stock/items on startup)
+            if (!DbContext.InventoryItems.Any() || !DbContext.MenuItems.Any())
             {
-                var nonLoungeCatIds = nonLoungeCategories.Select(c => c.Id).ToList();
-                var oldDepts = DbContext.CategoryDepartments.Where(cd => nonLoungeCatIds.Contains(cd.CategoryId)).ToList();
-                if (oldDepts.Any()) DbContext.CategoryDepartments.RemoveRange(oldDepts);
-
-                var oldSubs = DbContext.SubCategories.Where(sc => nonLoungeCatIds.Contains(sc.CategoryId)).ToList();
-                if (oldSubs.Any()) DbContext.SubCategories.RemoveRange(oldSubs);
-
-                DbContext.Categories.RemoveRange(nonLoungeCategories);
+                var allOrderItems = DbContext.OrderItems.Where(oi => oi.InventoryItemId.HasValue).ToList();
+                foreach (var oi in allOrderItems) oi.InventoryItemId = null;
                 DbContext.SaveChanges();
-                Logger?.LogInformation("Purged {Count} non-Lounge categories from database", nonLoungeCategories.Count);
-            }
 
-            // 3. Purge non-lounge items and sync exact 56 Lounge catalog items
-            var validItemNames = MenuSeedData.GetMenuItems().Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (DbContext.InventoryItems.Any()) DbContext.InventoryItems.RemoveRange(DbContext.InventoryItems.ToList());
+                if (DbContext.MenuItems.Any()) DbContext.MenuItems.RemoveRange(DbContext.MenuItems.ToList());
+                DbContext.SaveChanges();
 
-            var invalidMenuItems = DbContext.MenuItems.Where(m => m.Category != "Lounge" || !validItemNames.Contains(m.Name)).ToList();
-            var invalidInvItems = DbContext.InventoryItems.Where(i => i.Category != "Lounge" || !validItemNames.Contains(i.Name)).ToList();
-
-            if (invalidMenuItems.Any() || invalidInvItems.Any() || DbContext.MenuItems.Count() != 56 || DbContext.InventoryItems.Count() != 56)
-            {
-                // Unlink historical order items safely before deleting catalog items
-                var invItemIdsToRemove = invalidInvItems.Select(i => i.Id).ToList();
-
-                var orderItemsToUnlink = DbContext.OrderItems
-                    .Where(oi => oi.InventoryItemId.HasValue && invItemIdsToRemove.Contains(oi.InventoryItemId.Value))
-                    .ToList();
-
-                foreach (var oi in orderItemsToUnlink)
+                var seedInv = MenuSeedData.GetInventoryItems();
+                for (int i = 0; i < seedInv.Length; i++)
                 {
-                    oi.InventoryItemId = null;
+                    var it = seedInv[i];
+                    it.CategoryId = loungeCat.Id;
+                    it.Category = "Lounge";
+                    it.SubCategory = MenuSeedData.GetSubCategoryForItem(it.Name);
+                    it.Sku = $"INV-{(i + 1):D4}";
                 }
+                DbContext.InventoryItems.AddRange(seedInv);
                 DbContext.SaveChanges();
 
-                if (invalidMenuItems.Any()) DbContext.MenuItems.RemoveRange(invalidMenuItems);
-                if (invalidInvItems.Any()) DbContext.InventoryItems.RemoveRange(invalidInvItems);
-                DbContext.SaveChanges();
-
-                // If catalog is not complete with exactly 56 Lounge items, reseed cleanly
-                if (DbContext.MenuItems.Count() != 56 || DbContext.InventoryItems.Count() != 56)
+                var seedMenu = MenuSeedData.GetMenuItems();
+                for (int i = 0; i < seedMenu.Length; i++)
                 {
-                    var allOrderItems = DbContext.OrderItems.ToList();
-                    foreach (var oi in allOrderItems)
-                    {
-                        oi.InventoryItemId = null;
-                    }
-                    DbContext.SaveChanges();
-
-                    var oldInv = DbContext.InventoryItems.ToList();
-                    DbContext.InventoryItems.RemoveRange(oldInv);
-                    var oldMenu = DbContext.MenuItems.ToList();
-                    DbContext.MenuItems.RemoveRange(oldMenu);
-                    DbContext.SaveChanges();
-
-                    var seedInv = MenuSeedData.GetInventoryItems();
-                    for (int i = 0; i < seedInv.Length; i++)
-                    {
-                        var it = seedInv[i];
-                        it.CategoryId = loungeCat.Id;
-                        it.Category = "Lounge";
-                        it.SubCategory = MenuSeedData.GetSubCategoryForItem(it.Name);
-                        it.Sku = $"INV-{(i + 1):D4}";
-                    }
-                    DbContext.InventoryItems.AddRange(seedInv);
-                    DbContext.SaveChanges();
-
-                    var seedMenu = MenuSeedData.GetMenuItems();
-                    for (int i = 0; i < seedMenu.Length; i++)
-                    {
-                        var it = seedMenu[i];
-                        it.CategoryId = loungeCat.Id;
-                        it.Category = "Lounge";
-                        it.SubCategory = MenuSeedData.GetSubCategoryForItem(it.Name);
-                        it.InventoryItemId = seedInv[i].Id;
-                    }
-                    DbContext.MenuItems.AddRange(seedMenu);
-                    DbContext.SaveChanges();
-                    Logger?.LogInformation("Synchronized exact 56 Lounge inventory & menu items");
+                    var it = seedMenu[i];
+                    it.CategoryId = loungeCat.Id;
+                    it.Category = "Lounge";
+                    it.SubCategory = MenuSeedData.GetSubCategoryForItem(it.Name);
+                    it.InventoryItemId = seedInv[i].Id;
                 }
+                DbContext.MenuItems.AddRange(seedMenu);
+                DbContext.SaveChanges();
+                Logger?.LogInformation("Seeded initial 56 Lounge inventory & menu items");
+            }
+            else
+            {
+                // Safely fill missing category/subcategory only when empty, preserving user edits & custom items
+                bool normChanged = false;
+                foreach (var m in DbContext.MenuItems.Where(m => string.IsNullOrEmpty(m.Category) || !m.CategoryId.HasValue || string.IsNullOrEmpty(m.SubCategory)).ToList())
+                {
+                    if (string.IsNullOrEmpty(m.Category)) { m.Category = "Lounge"; normChanged = true; }
+                    if (!m.CategoryId.HasValue) { m.CategoryId = loungeCat.Id; normChanged = true; }
+                    if (string.IsNullOrEmpty(m.SubCategory)) { m.SubCategory = MenuSeedData.GetSubCategoryForItem(m.Name); normChanged = true; }
+                }
+                foreach (var i in DbContext.InventoryItems.Where(i => string.IsNullOrEmpty(i.Category) || !i.CategoryId.HasValue || string.IsNullOrEmpty(i.SubCategory)).ToList())
+                {
+                    if (string.IsNullOrEmpty(i.Category)) { i.Category = "Lounge"; normChanged = true; }
+                    if (!i.CategoryId.HasValue) { i.CategoryId = loungeCat.Id; normChanged = true; }
+                    if (string.IsNullOrEmpty(i.SubCategory)) { i.SubCategory = MenuSeedData.GetSubCategoryForItem(i.Name); normChanged = true; }
+                }
+                if (normChanged) DbContext.SaveChanges();
             }
 
-            // Normalize all remaining items to Lounge category and proper subcategories
-            foreach (var m in DbContext.MenuItems.ToList())
-            {
-                m.Category = "Lounge";
-                m.CategoryId = loungeCat.Id;
-                if (string.IsNullOrEmpty(m.SubCategory))
-                    m.SubCategory = MenuSeedData.GetSubCategoryForItem(m.Name);
-            }
-            foreach (var i in DbContext.InventoryItems.ToList())
-            {
-                i.Category = "Lounge";
-                i.CategoryId = loungeCat.Id;
-                if (string.IsNullOrEmpty(i.SubCategory))
-                    i.SubCategory = MenuSeedData.GetSubCategoryForItem(i.Name);
-            }
-            DbContext.SaveChanges();
-
-            // 4. Seed SubCategories for the Lounge Category
+            // 4. Seed missing SubCategories for the Lounge Category
             var existingSubCatNames = DbContext.SubCategories.Where(s => s.CategoryId == loungeCat.Id).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var itemSubCategories = DbContext.MenuItems
                 .Where(m => !string.IsNullOrEmpty(m.SubCategory))
@@ -1446,7 +1495,7 @@ public partial class App : Application
                 }
                 if (bModified) DbContext.SaveChanges();
             }
-            CurrentBranding = DbContext.BrandingSettings.FirstOrDefault();
+            CurrentBranding = DbContext.BrandingSettings.AsNoTracking().FirstOrDefault();
 
             // Ensure Default Product Images and assign to items missing image paths
             try
@@ -1460,6 +1509,7 @@ public partial class App : Application
                 Logger?.LogWarning(ex, "Failed to initialize default product images");
             }
 
+            DbContext.ChangeTracker.Clear();
             Logger?.LogInformation("Database seeding completed successfully");
         }
         catch (Exception ex)
@@ -1471,22 +1521,30 @@ public partial class App : Application
     private void StartSyncService()
     {
         Logger?.LogInformation("Starting background sync service (interval: 30 seconds)");
-        var syncTimer = new System.Timers.Timer(30000);
-        syncTimer.AutoReset = true;
-        syncTimer.Elapsed += async (s, e) =>
+        _syncTimer?.Stop();
+        _syncTimer?.Dispose();
+        _syncTimer = new System.Timers.Timer(30000);
+        _syncTimer.AutoReset = true;
+        _syncTimer.Elapsed += async (s, e) =>
         {
+            if (Interlocked.CompareExchange(ref _isSyncRunning, 1, 0) != 0)
+                return;
+
             try
             {
-                using var syncDb = new RestaurantDbContext();
-                var syncService = new SyncService(syncDb, Logger);
-                await syncService.SyncDataAsync();
+                if (SyncService != null)
+                    await SyncService.SyncDataAsync();
             }
             catch (Exception ex)
             {
                 Logger?.LogWarning(ex, "Background sync error occurred");
             }
+            finally
+            {
+                Interlocked.Exchange(ref _isSyncRunning, 0);
+            }
         };
-        syncTimer.Start();
+        _syncTimer.Start();
     }
 
     private static async Task RunHeadlessVerificationAsync()
@@ -1609,6 +1667,10 @@ public partial class App : Application
             await ReconciliationService.SaveDailyStockSnapshotAsync(DateTime.Today);
             Console.WriteLine($"PASS (Reconciled: Opening={sheetEntry.OpeningStock}, Sold={sheetEntry.QuantitySold}, Closing={sheetEntry.ClosingStock})");
 
+            // Revert synthetic TEST-* order and restore testItem stock so verification leaves no dirty records
+            await OrderService.DeleteOrderAsync(testOrder.Id);
+            await InventoryService.UpdateQuantityAsync(testItem.Id, initialStock);
+
             // 9. Receipt Formatting Check
             Console.Write("[TEST 9] Testing 80mm Thermal Receipt Formatting... ");
             const int W = 42;
@@ -1724,12 +1786,72 @@ public partial class App : Application
             var updated = await InventoryService.UpdateQuantityAsync(created.Id, 50);
             if (updated.Quantity != 50) throw new Exception("Updated quantity does not match 50.");
 
-            // Cleanup test item
+            // Cleanup test item and test category/subcategory
             await InventoryService.DeleteItemAsync(created.Id);
+            if (created.CategoryId.HasValue)
+            {
+                await CategoryService!.DeleteAsync(created.CategoryId.Value);
+            }
             Console.WriteLine("PASS (Inventory items add, restock, and sync safely without cycle errors)");
 
+            // 14. Concurrent Async Multi-Service Stress & Zero Temp-File Leak Verification
+            Console.Write("[TEST 14] Testing Concurrent Async DB Queries & Online Backup Cleanup... ");
+            await Task.WhenAll(
+                OrderService.GetAllOrdersAsync(),
+                OrderService.GetOrdersAsync(DateTime.Today),
+                InventoryService.GetAllItemsAsync(),
+                InventoryService.GetLowStockItemsAsync(),
+                BrandingService.GetSettingsAsync(),
+                WaiterService.GetActiveWaitersAsync(),
+                CategoryService!.GetAllAsync(),
+                DepartmentService!.GetAllAsync(),
+                MenuItemService!.GetAllAsync(),
+                SubCategoryService!.GetAllAsync(),
+                UserService.GetAllUsersAsync(),
+                ReconciliationService.GenerateDailyStockReportAsync(DateTime.Today)
+            );
+
+            Services.DatabaseRecoveryService.CleanupStaleTempBackups();
+            var residualTemps = Directory.GetFiles(Services.DatabaseRecoveryService.GetBackupsDir(), "temp_*.db*");
+            if (residualTemps.Length > 0)
+                throw new Exception($"Found {residualTemps.Length} leaked temp backup file(s) with open handles.");
+
+            Console.WriteLine("PASS (12 concurrent async DB calls completed safely; 0 leaked temp files)");
+
+            Console.Write("[TEST 15] Testing GitHub Release & version.json update parser... ");
+            var ghNewerJson = """
+                {
+                  "tag_name": "v2.4.0",
+                  "name": "v2.4.0",
+                  "draft": false,
+                  "body": "Performance and receipt improvements",
+                  "assets": [
+                    { "name": "notes.txt", "browser_download_url": "https://github.com/sireebos/lounge_tamas/releases/download/v2.4.0/notes.txt", "size": 120 },
+                    { "name": "TamasLounge_Setup_v2.4.0.exe", "browser_download_url": "https://github.com/sireebos/lounge_tamas/releases/download/v2.4.0/TamasLounge_Setup_v2.4.0.exe", "size": 52428800 }
+                  ]
+                }
+                """;
+            var parsedGh = Services.UpdateService.ParseUpdatePayload(ghNewerJson, new Version(2, 3, 3, 0), "https://api.github.com/repos/sireebos/lounge_tamas/releases/latest");
+            if (parsedGh == null || !parsedGh.IsUpdateAvailable || parsedGh.LatestVersion != "2.4.0" || !parsedGh.HasDirectInstaller || !parsedGh.DownloadUrl.EndsWith("TamasLounge_Setup_v2.4.0.exe"))
+                throw new Exception("GitHub Releases newer payload failed to parse expected installer asset.");
+
+            var ghSameJson = """{ "tag_name": "v2.3.3", "assets": [] }""";
+            var parsedSame = Services.UpdateService.ParseUpdatePayload(ghSameJson, new Version(2, 3, 3, 0));
+            if (parsedSame == null || parsedSame.IsUpdateAvailable)
+                throw new Exception("Exact version v2.3.3 falsely flagged as newer update.");
+
+            var manifestJson = """{ "version": "2.4.1", "download_url": "https://github.com/sireebos/lounge_tamas/releases/download/v2.4.1/TamasLounge_Setup_v2.4.1.exe", "release_notes": "Hotfix" }""";
+            var parsedManifest = Services.UpdateService.ParseUpdatePayload(manifestJson, new Version(2, 3, 3, 0));
+            if (parsedManifest == null || !parsedManifest.IsUpdateAvailable || parsedManifest.LatestVersion != "2.4.1")
+                throw new Exception("version.json manifest update parser failed.");
+
+            if (Services.UpdateService.NormalizeConfiguredUpdateUrl("https://tanzahost.com/api/restaurant-manager/version.json") != Models.BrandingSettings.DefaultGitHubUpdateUrl)
+                throw new Exception("Legacy update URL did not normalize to GitHub default.");
+
+            Console.WriteLine("PASS (GitHub Releases API, exact version guard, version.json & URL migration verified)");
+
             Console.WriteLine("==================================================================");
-            Console.WriteLine("ALL 13 VERIFICATION CHECKS PASSED PERFECTLY!");
+            Console.WriteLine("ALL 15 VERIFICATION CHECKS PASSED PERFECTLY!");
             Console.WriteLine("==================================================================");
         }
         catch (Exception ex)

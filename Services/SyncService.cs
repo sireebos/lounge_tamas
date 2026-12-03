@@ -23,19 +23,15 @@ public interface ISyncService
 public class SyncService : ISyncService
 {
     private readonly HttpClient _httpClient;
-    private readonly RestaurantDbContext _dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
     private readonly ILoggerService? _logger;
     private readonly string _apiBaseUrl = "http://localhost:8000/api";
 
-    public SyncService(RestaurantDbContext dbContext)
+    public SyncService(IDbContextFactory<RestaurantDbContext> dbFactory, ILoggerService? logger = null)
     {
-        _dbContext = dbContext;
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-    }
-
-    public SyncService(RestaurantDbContext dbContext, ILoggerService? logger) : this(dbContext)
-    {
+        _dbFactory = dbFactory;
         _logger = logger;
+        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
     }
 
     public async Task<bool> IsOnlineAsync()
@@ -53,8 +49,9 @@ public class SyncService : ISyncService
 
     public async Task<(int Pending, DateTime? LastSync)> GetSyncStatusAsync()
     {
-        var pending = await _dbContext.SyncLogs.CountAsync(s => !s.IsSynced);
-        var lastSync = await _dbContext.SyncLogs
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var pending = await db.SyncLogs.CountAsync(s => !s.IsSynced);
+        var lastSync = await db.SyncLogs
             .Where(s => s.IsSynced)
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => s.CreatedAt)
@@ -73,15 +70,16 @@ public class SyncService : ISyncService
                 return false;
             }
 
+            await using var db = await _dbFactory.CreateDbContextAsync();
             // Get pending changes
-            var pendingChanges = await _dbContext.SyncLogs
+            var pendingChanges = await db.SyncLogs
                 .Where(s => !s.IsSynced)
                 .ToListAsync();
 
             if (pendingChanges.Count == 0)
             {
                 _logger?.LogDebug("No changes to sync");
-                await FetchLatestDataAsync();
+                await FetchLatestDataAsync(db);
                 return true;
             }
 
@@ -109,12 +107,12 @@ public class SyncService : ISyncService
                 {
                     change.IsSynced = true;
                 }
-                await _dbContext.SaveChangesAsync();
+                await db.SaveChangesAsync();
 
                 _logger?.LogInformation("Synced {ChangeCount} changes", pendingChanges.Count);
 
                 // Fetch latest data
-                await FetchLatestDataAsync();
+                await FetchLatestDataAsync(db);
 
                 return true;
             }
@@ -128,7 +126,7 @@ public class SyncService : ISyncService
         }
     }
 
-    private async Task FetchLatestDataAsync()
+    private async Task FetchLatestDataAsync(RestaurantDbContext db)
     {
         try
         {
@@ -141,17 +139,17 @@ public class SyncService : ISyncService
                     {
                         foreach (var order in orders)
                         {
-                            var existing = await _dbContext.Orders.FindAsync(order.Id);
+                            var existing = await db.Orders.FindAsync(order.Id);
                             if (existing == null)
                             {
-                                _dbContext.Orders.Add(order);
+                                db.Orders.Add(order);
                             }
                             else
                             {
-                                _dbContext.Entry(existing).CurrentValues.SetValues(order);
+                                db.Entry(existing).CurrentValues.SetValues(order);
                             }
                         }
-                        await _dbContext.SaveChangesAsync();
+                        await db.SaveChangesAsync();
                     }
                 });
 
@@ -164,17 +162,17 @@ public class SyncService : ISyncService
                     {
                         foreach (var item in items)
                         {
-                            var existing = await _dbContext.InventoryItems.FindAsync(item.Id);
+                            var existing = await db.InventoryItems.FindAsync(item.Id);
                             if (existing == null)
                             {
-                                _dbContext.InventoryItems.Add(item);
+                                db.InventoryItems.Add(item);
                             }
                             else
                             {
-                                _dbContext.Entry(existing).CurrentValues.SetValues(item);
+                                db.Entry(existing).CurrentValues.SetValues(item);
                             }
                         }
-                        await _dbContext.SaveChangesAsync();
+                        await db.SaveChangesAsync();
                     }
                 });
 
@@ -187,17 +185,17 @@ public class SyncService : ISyncService
                     {
                         foreach (var item in items)
                         {
-                            var existing = await _dbContext.MenuItems.FindAsync(item.Id);
+                            var existing = await db.MenuItems.FindAsync(item.Id);
                             if (existing == null)
                             {
-                                _dbContext.MenuItems.Add(item);
+                                db.MenuItems.Add(item);
                             }
                             else
                             {
-                                _dbContext.Entry(existing).CurrentValues.SetValues(item);
+                                db.Entry(existing).CurrentValues.SetValues(item);
                             }
                         }
-                        await _dbContext.SaveChangesAsync();
+                        await db.SaveChangesAsync();
                     }
                 });
         }

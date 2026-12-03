@@ -46,18 +46,20 @@ public interface IOrderService
 
 public class OrderService : IOrderService
 {
-    private readonly RestaurantDbContext _dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
 
-    public OrderService(RestaurantDbContext dbContext)
+    public OrderService(IDbContextFactory<RestaurantDbContext> dbFactory)
     {
-        _dbContext = dbContext;
+        _dbFactory = dbFactory;
     }
 
     public async Task<List<Order>> GetAllOrdersAsync()
     {
         try
         {
-            return await _dbContext.Orders
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            return await db.Orders
+                .AsNoTracking()
                 .Include(o => o.Items)
                     .ThenInclude(oi => oi.InventoryItem)
                 .Include(o => o.User)
@@ -70,7 +72,9 @@ public class OrderService : IOrderService
             App.Logger?.LogWarning(ex, "GetAllOrdersAsync with full navigation failed; falling back to basic query");
             try
             {
-                return await _dbContext.Orders
+                await using var db = await _dbFactory.CreateDbContextAsync();
+                return await db.Orders
+                    .AsNoTracking()
                     .Include(o => o.Items)
                     .OrderByDescending(o => o.CreatedAt)
                     .ToListAsync();
@@ -85,7 +89,9 @@ public class OrderService : IOrderService
 
     public async Task<Order?> GetOrderAsync(int id)
     {
-        return await _dbContext.Orders
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Orders
+            .AsNoTracking()
             .Include(o => o.Items)
                 .ThenInclude(oi => oi.InventoryItem)
             .Include(o => o.User)
@@ -95,16 +101,72 @@ public class OrderService : IOrderService
 
     public Task<Order?> GetOrderByIdAsync(int id) => GetOrderAsync(id);
 
+    private static async Task<string> EnsureUniqueOrderNumberAsync(RestaurantDbContext db, string? requestedOrderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(requestedOrderNumber))
+        {
+            var prefix = $"ORD-{DateTime.Now:yyMMdd}-";
+            var existingToday = await db.Orders
+                .AsNoTracking()
+                .Where(o => o.OrderNumber.StartsWith(prefix))
+                .Select(o => o.OrderNumber)
+                .ToListAsync();
+
+            int maxSeq = 0;
+            foreach (var num in existingToday)
+            {
+                if (num.Length > prefix.Length && int.TryParse(num.Substring(prefix.Length), out int seq) && seq > maxSeq)
+                {
+                    maxSeq = seq;
+                }
+            }
+
+            int nextSeq = maxSeq + 1;
+            string candidate;
+            do
+            {
+                candidate = $"{prefix}{nextSeq:D4}";
+                nextSeq++;
+            } while (await db.Orders.AnyAsync(o => o.OrderNumber == candidate));
+
+            return candidate;
+        }
+
+        if (!await db.Orders.AnyAsync(o => o.OrderNumber == requestedOrderNumber))
+        {
+            return requestedOrderNumber;
+        }
+
+        int disambiguator = 2;
+        string uniqueCandidate;
+        do
+        {
+            uniqueCandidate = $"{requestedOrderNumber}-{disambiguator}";
+            disambiguator++;
+        } while (await db.Orders.AnyAsync(o => o.OrderNumber == uniqueCandidate));
+
+        return uniqueCandidate;
+    }
+
     public async Task<Order> CreateOrderAsync(Order order)
     {
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
-            if (string.IsNullOrEmpty(order.OrderNumber))
+            order.User = null;
+            order.Waiter = null;
+            if (order.Items != null)
             {
-                var countToday = await _dbContext.Orders.CountAsync(o => o.CreatedAt.Date == DateTime.Today);
-                order.OrderNumber = $"ORD-{DateTime.Now:yyMMdd}-{(countToday + 1):D4}";
+                foreach (var it in order.Items)
+                {
+                    it.Order = null;
+                    it.InventoryItem = null;
+                    it.MenuItem = null;
+                }
             }
+
+            order.OrderNumber = await EnsureUniqueOrderNumberAsync(db, order.OrderNumber);
 
             // Deduct stock if order is completed
             if (order.Status == "completed" && order.Items != null)
@@ -113,7 +175,7 @@ public class OrderService : IOrderService
                 {
                     if (item.InventoryItemId.HasValue)
                     {
-                        var inv = await _dbContext.InventoryItems.FindAsync(item.InventoryItemId.Value);
+                        var inv = await db.InventoryItems.FindAsync(item.InventoryItemId.Value);
                         if (inv != null)
                         {
                             if (inv.Quantity < item.Quantity)
@@ -124,7 +186,7 @@ public class OrderService : IOrderService
                             inv.Quantity = Math.Max(0, inv.Quantity - item.Quantity);
                             inv.UpdatedAt = DateTime.Now;
 
-                            _dbContext.InventoryLogs.Add(new InventoryLog
+                            db.InventoryLogs.Add(new InventoryLog
                             {
                                 ItemId = inv.Id,
                                 QuantityChange = -item.Quantity,
@@ -136,20 +198,20 @@ public class OrderService : IOrderService
                 }
             }
 
-            _dbContext.Orders.Add(order);
-            await _dbContext.SaveChangesAsync();
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
 
             // Log for sync (telemetry queue; non-blocking)
             try
             {
-                _dbContext.SyncLogs.Add(new SyncLog
+                db.SyncLogs.Add(new SyncLog
                 {
                     EntityType = "orders",
                     EntityId = order.Id,
                     Action = "create",
                     Data = JsonHelper.SafeSerialize(order)
                 });
-                await _dbContext.SaveChangesAsync();
+                await db.SaveChangesAsync();
             }
             catch (Exception ex)
             {
@@ -157,7 +219,6 @@ public class OrderService : IOrderService
             }
 
             await tx.CommitAsync();
-
             return order;
         }
         catch
@@ -167,25 +228,45 @@ public class OrderService : IOrderService
         }
     }
 
+    private static bool OrderItemsMatch(IReadOnlyList<OrderItem> existing, IReadOnlyList<OrderItem> incoming)
+    {
+        if (existing.Count != incoming.Count) return false;
+        for (int i = 0; i < existing.Count; i++)
+        {
+            if (existing[i].Id != incoming[i].Id ||
+                existing[i].InventoryItemId != incoming[i].InventoryItemId ||
+                existing[i].Quantity != incoming[i].Quantity ||
+                existing[i].Price != incoming[i].Price ||
+                !string.Equals(existing[i].Notes, incoming[i].Notes, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public async Task<Order> UpdateOrderAsync(Order order)
     {
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
-            // If transitioned to completed from pending/draft, deduct inventory
-            var previousStatus = await _dbContext.Orders
-                .AsNoTracking()
-                .Where(o => o.Id == order.Id)
-                .Select(o => o.Status)
-                .FirstOrDefaultAsync();
+            var existing = await db.Orders
+                .Include(o => o.Items)
+                .FirstOrDefaultAsync(o => o.Id == order.Id);
+            if (existing == null)
+                throw new InvalidOperationException("Order not found");
 
-            if (previousStatus != "completed" && order.Status == "completed" && order.Items != null)
+            var previousStatus = existing.Status;
+
+            var itemsForStock = (order.Items != null && order.Items.Count > 0) ? order.Items : existing.Items;
+            if (previousStatus != "completed" && order.Status == "completed" && itemsForStock != null)
             {
-                foreach (var item in order.Items)
+                foreach (var item in itemsForStock)
                 {
                     if (item.InventoryItemId.HasValue)
                     {
-                        var inv = await _dbContext.InventoryItems.FindAsync(item.InventoryItemId.Value);
+                        var inv = await db.InventoryItems.FindAsync(item.InventoryItemId.Value);
                         if (inv != null)
                         {
                             if (inv.Quantity < item.Quantity)
@@ -196,7 +277,7 @@ public class OrderService : IOrderService
                             inv.Quantity = Math.Max(0, inv.Quantity - item.Quantity);
                             inv.UpdatedAt = DateTime.Now;
 
-                            _dbContext.InventoryLogs.Add(new InventoryLog
+                            db.InventoryLogs.Add(new InventoryLog
                             {
                                 ItemId = inv.Id,
                                 QuantityChange = -item.Quantity,
@@ -208,29 +289,57 @@ public class OrderService : IOrderService
                 }
             }
 
-            order.UpdatedAt = DateTime.Now;
-            _dbContext.Orders.Update(order);
-            await _dbContext.SaveChangesAsync();
+            existing.TableId = order.TableId;
+            existing.TableNumber = order.TableNumber;
+            existing.UserId = order.UserId;
+            existing.WaiterId = order.WaiterId;
+            existing.WaiterName = order.WaiterName;
+            existing.Status = order.Status;
+            existing.PaymentMethod = order.PaymentMethod;
+            existing.Notes = order.Notes;
+            existing.Total = order.Total;
+            existing.IsSynced = order.IsSynced;
+            existing.UpdatedAt = DateTime.Now;
+
+            if (order.Items != null && !OrderItemsMatch(existing.Items, order.Items))
+            {
+                db.OrderItems.RemoveRange(existing.Items);
+                existing.Items.Clear();
+                foreach (var item in order.Items)
+                {
+                    existing.Items.Add(new OrderItem
+                    {
+                        OrderId = existing.Id,
+                        InventoryItemId = item.InventoryItemId,
+                        Quantity = item.Quantity,
+                        Price = item.Price,
+                        Notes = item.Notes,
+                        ImagePath = item.ImagePath,
+                        CreatedAt = item.CreatedAt == default ? DateTime.Now : item.CreatedAt
+                    });
+                }
+            }
+
+            await db.SaveChangesAsync();
 
             try
             {
-                _dbContext.SyncLogs.Add(new SyncLog
+                db.SyncLogs.Add(new SyncLog
                 {
                     EntityType = "orders",
-                    EntityId = order.Id,
+                    EntityId = existing.Id,
                     Action = "update",
-                    Data = JsonHelper.SafeSerialize(order)
+                    Data = JsonHelper.SafeSerialize(existing)
                 });
-                await _dbContext.SaveChangesAsync();
+                await db.SaveChangesAsync();
             }
             catch (Exception ex)
             {
-                App.Logger?.LogWarning(ex, "SyncLog write skipped for updated order {Id}", order.Id);
+                App.Logger?.LogWarning(ex, "SyncLog write skipped for updated order {Id}", existing.Id);
             }
 
             await tx.CommitAsync();
-
-            return order;
+            return existing;
         }
         catch
         {
@@ -241,26 +350,29 @@ public class OrderService : IOrderService
 
     public async Task DeleteOrderAsync(int id)
     {
-        var order = await _dbContext.Orders.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var order = await db.Orders.FindAsync(id);
         if (order != null)
         {
-            using var tx = await _dbContext.Database.BeginTransactionAsync();
-            _dbContext.Orders.Remove(order);
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Orders.Remove(order);
 
-            _dbContext.SyncLogs.Add(new SyncLog
+            db.SyncLogs.Add(new SyncLog
             {
                 EntityType = "orders",
                 EntityId = id,
                 Action = "delete"
             });
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
             await tx.CommitAsync();
         }
     }
 
     public async Task<List<Order>> GetOrdersAsync(DateTime? date = null, string? status = null, int? waiterId = null)
     {
-        var query = _dbContext.Orders
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var query = db.Orders
+            .AsNoTracking()
             .Include(o => o.Items)
                 .ThenInclude(oi => oi.InventoryItem)
             .Include(o => o.Waiter)
@@ -289,10 +401,12 @@ public class OrderService : IOrderService
 
     public async Task<List<WaiterDailySummary>> GetWaiterDailyReportAsync(DateTime date, int? waiterId = null, string? shift = null, int? operatorUserId = null)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync();
         var start = date.Date;
         var end = start.AddDays(1);
 
-        var query = _dbContext.Orders
+        var query = db.Orders
+            .AsNoTracking()
             .Include(o => o.Items)
                 .ThenInclude(oi => oi.InventoryItem)
             .Include(o => o.User)
@@ -349,10 +463,12 @@ public class OrderService : IOrderService
 
     public async Task<List<CashierDailySummary>> GetCashierDailyReportAsync(DateTime date, int? cashierId = null, string? shift = null, int? waiterId = null)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync();
         var start = date.Date;
         var end = start.AddDays(1);
 
-        var query = _dbContext.Orders
+        var query = db.Orders
+            .AsNoTracking()
             .Include(o => o.Items)
                 .ThenInclude(oi => oi.InventoryItem)
             .Include(o => o.User)
@@ -433,18 +549,20 @@ public interface IInventoryService
 
 public class InventoryService : IInventoryService
 {
-    private readonly RestaurantDbContext _dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
 
-    public InventoryService(RestaurantDbContext dbContext)
+    public InventoryService(IDbContextFactory<RestaurantDbContext> dbFactory)
     {
-        _dbContext = dbContext;
+        _dbFactory = dbFactory;
     }
 
     public async Task<List<InventoryItem>> GetAllItemsAsync()
     {
         try
         {
-            return await _dbContext.InventoryItems
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            return await db.InventoryItems
+                .AsNoTracking()
                 .OrderBy(i => i.Name)
                 .ToListAsync();
         }
@@ -459,25 +577,34 @@ public class InventoryService : IInventoryService
 
     public async Task<InventoryItem?> GetItemAsync(int id)
     {
-        return await _dbContext.InventoryItems.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.InventoryItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id);
     }
 
     public async Task<InventoryItem> CreateItemAsync(InventoryItem item)
     {
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
-        _dbContext.InventoryItems.Add(item);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        if (item.CategoryNav != null && item.CategoryNav.Id > 0)
+        {
+            item.CategoryId = item.CategoryNav.Id;
+            item.CategoryNav = null;
+        }
+
+        db.InventoryItems.Add(item);
+        await db.SaveChangesAsync();
 
         try
         {
-            _dbContext.SyncLogs.Add(new SyncLog
+            db.SyncLogs.Add(new SyncLog
             {
                 EntityType = "inventory_items",
                 EntityId = item.Id,
                 Action = "create",
                 Data = JsonHelper.SafeSerialize(item)
             });
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
         }
         catch (Exception ex)
         {
@@ -490,9 +617,11 @@ public class InventoryService : IInventoryService
 
     public async Task<InventoryItem> UpdateItemAsync(InventoryItem item)
     {
-        var existing = await _dbContext.InventoryItems.FindAsync(item.Id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.InventoryItems.FindAsync(item.Id);
         if (existing == null) throw new InvalidOperationException("Item not found");
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
+
+        await using var tx = await db.Database.BeginTransactionAsync();
         existing.Name = item.Name;
         existing.Description = item.Description;
         existing.Category = item.Category;
@@ -507,24 +636,24 @@ public class InventoryService : IInventoryService
         existing.UpdatedAt = DateTime.Now;
 
         // Also synchronize ImagePath to corresponding MenuItem if linked
-        var linkedMenu = await _dbContext.MenuItems.FirstOrDefaultAsync(m => m.InventoryItemId == item.Id || m.Name == item.Name);
+        var linkedMenu = await db.MenuItems.FirstOrDefaultAsync(m => m.InventoryItemId == item.Id || m.Name == item.Name);
         if (linkedMenu != null)
         {
             linkedMenu.ImagePath = item.ImagePath;
             linkedMenu.ImageEmoji = item.ImageEmoji;
         }
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         try
         {
-            _dbContext.SyncLogs.Add(new SyncLog
+            db.SyncLogs.Add(new SyncLog
             {
                 EntityType = "inventory_items",
                 EntityId = item.Id,
                 Action = "update",
                 Data = JsonHelper.SafeSerialize(existing)
             });
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
         }
         catch (Exception ex)
         {
@@ -537,22 +666,23 @@ public class InventoryService : IInventoryService
 
     public async Task DeleteItemAsync(int id)
     {
-        var item = await _dbContext.InventoryItems.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var item = await db.InventoryItems.FindAsync(id);
         if (item != null)
         {
-            using var tx = await _dbContext.Database.BeginTransactionAsync();
-            _dbContext.InventoryItems.Remove(item);
-            await _dbContext.SaveChangesAsync();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.InventoryItems.Remove(item);
+            await db.SaveChangesAsync();
 
             try
             {
-                _dbContext.SyncLogs.Add(new SyncLog
+                db.SyncLogs.Add(new SyncLog
                 {
                     EntityType = "inventory_items",
                     EntityId = id,
                     Action = "delete"
                 });
-                await _dbContext.SaveChangesAsync();
+                await db.SaveChangesAsync();
             }
             catch (Exception ex)
             {
@@ -565,7 +695,9 @@ public class InventoryService : IInventoryService
 
     public async Task<List<string>> GetCategoriesAsync()
     {
-        return await _dbContext.InventoryItems
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.InventoryItems
+            .AsNoTracking()
             .Where(i => i.Category != null)
             .Select(i => i.Category!)
             .Distinct()
@@ -575,19 +707,18 @@ public class InventoryService : IInventoryService
 
     public async Task<InventoryItem> UpdateQuantityAsync(int itemId, int quantity)
     {
-        var item = await _dbContext.InventoryItems.FindAsync(itemId);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var item = await db.InventoryItems.FindAsync(itemId);
         if (item == null) throw new InvalidOperationException("Item not found");
 
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
         var oldQuantity = item.Quantity;
         item.Quantity = quantity;
         item.UpdatedAt = DateTime.Now;
 
-        _dbContext.InventoryItems.Update(item);
-
         try
         {
-            _dbContext.InventoryLogs.Add(new InventoryLog
+            db.InventoryLogs.Add(new InventoryLog
             {
                 ItemId = itemId,
                 QuantityChange = quantity - oldQuantity,
@@ -599,18 +730,18 @@ public class InventoryService : IInventoryService
             App.Logger?.LogWarning(ex, "InventoryLog write skipped for itemId {ItemId}", itemId);
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         try
         {
-            _dbContext.SyncLogs.Add(new SyncLog
+            db.SyncLogs.Add(new SyncLog
             {
                 EntityType = "inventory_items",
                 EntityId = itemId,
                 Action = "update",
                 Data = JsonHelper.SafeSerialize(item)
             });
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
         }
         catch (Exception ex)
         {
@@ -618,7 +749,6 @@ public class InventoryService : IInventoryService
         }
 
         await tx.CommitAsync();
-
         return item;
     }
 
@@ -626,7 +756,9 @@ public class InventoryService : IInventoryService
     {
         try
         {
-            return await _dbContext.InventoryItems
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            return await db.InventoryItems
+                .AsNoTracking()
                 .Where(i => i.Quantity < i.MinLevel)
                 .OrderBy(i => i.Quantity)
                 .ToListAsync();
@@ -640,7 +772,9 @@ public class InventoryService : IInventoryService
 
     public async Task<List<InventoryLog>> GetInventoryLogsAsync(int itemId)
     {
-        return await _dbContext.InventoryLogs
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.InventoryLogs
+            .AsNoTracking()
             .Where(l => l.ItemId == itemId)
             .OrderByDescending(l => l.CreatedAt)
             .ToListAsync();
@@ -653,26 +787,31 @@ public interface IUserService
     Task<User?> AuthenticateAsync(string email, string password);
     Task<List<User>> GetAllUsersAsync();
     Task<User> CreateUserAsync(User user);
+    Task UpdatePasswordAsync(int userId, string newPlainPassword);
     Task DeleteUserAsync(int id);
 }
 
 public class UserService : IUserService
 {
-    private readonly RestaurantDbContext _dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
 
-    public UserService(RestaurantDbContext dbContext)
+    public UserService(IDbContextFactory<RestaurantDbContext> dbFactory)
     {
-        _dbContext = dbContext;
+        _dbFactory = dbFactory;
     }
 
     public async Task<User?> GetUserByEmailAsync(string email)
     {
-        return await _dbContext.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var norm = email.Trim().ToLower();
+        return await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email.ToLower() == norm);
     }
 
     public async Task<User?> AuthenticateAsync(string email, string password)
     {
-        var user = await GetUserByEmailAsync(email);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var norm = email.Trim().ToLower();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == norm);
         if (user == null) return null;
 
         try
@@ -685,13 +824,13 @@ public class UserService : IUserService
             // Legacy / plain password check and upgrade
         }
 
-        if (user.Password == password || 
+        if (user.Password == password ||
             ((user.Email.ToLower() == "admin@tamas.com" || user.Email.ToLower() == "admin@restaurant.test") && (password == "password" || password == "admin123")) ||
             ((user.Email.ToLower() == "dev@tamas.com" || user.Email.ToLower() == "dev@restaurant.test") && (password == "@June41988" || password == "password")))
         {
             user.Password = BCrypt.Net.BCrypt.HashPassword(password);
             user.UpdatedAt = DateTime.Now;
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
             return user;
         }
 
@@ -700,24 +839,38 @@ public class UserService : IUserService
 
     public async Task<List<User>> GetAllUsersAsync()
     {
-        return await _dbContext.Users.OrderBy(u => u.Name).ToListAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Users.AsNoTracking().OrderBy(u => u.Name).ToListAsync();
     }
 
     public async Task<User> CreateUserAsync(User user)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        user.UserDepartments = new List<UserDepartment>();
         user.Password = BCrypt.Net.BCrypt.HashPassword(user.Password);
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
         return user;
+    }
+
+    public async Task UpdatePasswordAsync(int userId, string newPlainPassword)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var user = await db.Users.FindAsync(userId);
+        if (user == null) throw new InvalidOperationException("User not found.");
+        user.Password = BCrypt.Net.BCrypt.HashPassword(newPlainPassword);
+        user.UpdatedAt = DateTime.Now;
+        await db.SaveChangesAsync();
     }
 
     public async Task DeleteUserAsync(int id)
     {
-        var user = await _dbContext.Users.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var user = await db.Users.FindAsync(id);
         if (user != null)
         {
-            _dbContext.Users.Remove(user);
-            await _dbContext.SaveChangesAsync();
+            db.Users.Remove(user);
+            await db.SaveChangesAsync();
         }
     }
 }
@@ -736,28 +889,34 @@ public interface ICategoryService
 
 public class CategoryService : ICategoryService
 {
-    private readonly RestaurantDbContext _dbContext;
-    public CategoryService(RestaurantDbContext dbContext) => _dbContext = dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
+    public CategoryService(IDbContextFactory<RestaurantDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<List<Category>> GetAllAsync()
-        => await _dbContext.Categories.OrderBy(c => c.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync();
+    }
 
     public async Task SyncMissingCategoriesAsync()
     {
-        var invCategories = await _dbContext.InventoryItems
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var invCategories = await db.InventoryItems
+            .AsNoTracking()
             .Where(i => !string.IsNullOrEmpty(i.Category))
             .Select(i => i.Category!)
             .Distinct()
             .ToListAsync();
 
-        var menuCategories = await _dbContext.MenuItems
+        var menuCategories = await db.MenuItems
+            .AsNoTracking()
             .Where(i => !string.IsNullOrEmpty(i.Category))
             .Select(i => i.Category!)
             .Distinct()
             .ToListAsync();
 
         var allItemCategories = invCategories.Concat(menuCategories).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var existingCategories = await _dbContext.Categories.ToListAsync();
+        var existingCategories = await db.Categories.ToListAsync();
         var existingCatNames = existingCategories.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var catName in allItemCategories)
@@ -765,24 +924,26 @@ public class CategoryService : ICategoryService
             if (!existingCatNames.Contains(catName))
             {
                 var newCat = new Category { Name = catName, Icon = "🏷", Color = "#667eea" };
-                _dbContext.Categories.Add(newCat);
+                db.Categories.Add(newCat);
                 existingCategories.Add(newCat);
                 existingCatNames.Add(catName);
             }
         }
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<Category> CreateAsync(Category category)
     {
-        _dbContext.Categories.Add(category);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        db.Categories.Add(category);
+        await db.SaveChangesAsync();
         return category;
     }
 
     public async Task<Category> UpdateAsync(Category category)
     {
-        var existing = await _dbContext.Categories.FindAsync(category.Id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.Categories.FindAsync(category.Id);
         if (existing == null) throw new InvalidOperationException("Category not found");
 
         var oldName = existing.Name;
@@ -792,70 +953,70 @@ public class CategoryService : ICategoryService
 
         if (!string.Equals(oldName, category.Name, StringComparison.Ordinal) && !string.IsNullOrEmpty(oldName))
         {
-            await _dbContext.Database.ExecuteSqlRawAsync(
+            await db.Database.ExecuteSqlRawAsync(
                 "UPDATE InventoryItems SET Category = {0} WHERE Category = {1}",
                 category.Name, oldName);
 
-            await _dbContext.Database.ExecuteSqlRawAsync(
+            await db.Database.ExecuteSqlRawAsync(
                 "UPDATE MenuItems SET Category = {0} WHERE Category = {1}",
                 category.Name, oldName);
         }
 
-        await _dbContext.SaveChangesAsync();
-        _dbContext.ChangeTracker.Clear();
+        await db.SaveChangesAsync();
         return existing;
     }
 
     public async Task DeleteAsync(int id)
     {
-        var cat = await _dbContext.Categories.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var cat = await db.Categories.FindAsync(id);
         if (cat == null) return;
 
-        using var tx = await _dbContext.Database.BeginTransactionAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
-            _dbContext.Categories.Remove(cat);
-            await _dbContext.SaveChangesAsync();
+            db.Categories.Remove(cat);
+            await db.SaveChangesAsync();
             await tx.CommitAsync();
-            _dbContext.ChangeTracker.Clear();
         }
         catch { await tx.RollbackAsync(); throw; }
     }
 
     public async Task<(int inventoryCount, int menuCount)> GetItemCountsForCategoryAsync(string categoryName)
     {
-        var invCount = await _dbContext.InventoryItems
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var invCount = await db.InventoryItems
             .CountAsync(i => i.Category != null && i.Category.ToLower() == categoryName.ToLower());
-        var menuCount = await _dbContext.MenuItems
+        var menuCount = await db.MenuItems
             .CountAsync(m => m.Category != null && m.Category.ToLower() == categoryName.ToLower());
         return (invCount, menuCount);
     }
 
     public async Task MoveItemsToCategoryAsync(string fromCategoryName, string toCategoryName)
     {
-        await _dbContext.Database.ExecuteSqlRawAsync(
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        await db.Database.ExecuteSqlRawAsync(
             "UPDATE InventoryItems SET Category = {0} WHERE LOWER(Category) = LOWER({1})",
             toCategoryName, fromCategoryName);
-        await _dbContext.Database.ExecuteSqlRawAsync(
+        await db.Database.ExecuteSqlRawAsync(
             "UPDATE MenuItems SET Category = {0} WHERE LOWER(Category) = LOWER({1})",
             toCategoryName, fromCategoryName);
-        _dbContext.ChangeTracker.Clear();
     }
 
     public async Task DeleteItemsInCategoryAsync(string categoryName)
     {
-        var invItems = await _dbContext.InventoryItems
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var invItems = await db.InventoryItems
             .Where(i => i.Category != null && i.Category.ToLower() == categoryName.ToLower())
             .ToListAsync();
-        _dbContext.InventoryItems.RemoveRange(invItems);
+        db.InventoryItems.RemoveRange(invItems);
 
-        var menuItems = await _dbContext.MenuItems
+        var menuItems = await db.MenuItems
             .Where(m => m.Category != null && m.Category.ToLower() == categoryName.ToLower())
             .ToListAsync();
-        _dbContext.MenuItems.RemoveRange(menuItems);
+        db.MenuItems.RemoveRange(menuItems);
 
-        await _dbContext.SaveChangesAsync();
-        _dbContext.ChangeTracker.Clear();
+        await db.SaveChangesAsync();
     }
 }
 
@@ -867,23 +1028,24 @@ public interface IBrandingService
 
 public class BrandingService : IBrandingService
 {
-    private readonly RestaurantDbContext _dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
 
-    public BrandingService(RestaurantDbContext dbContext)
+    public BrandingService(IDbContextFactory<RestaurantDbContext> dbFactory)
     {
-        _dbContext = dbContext;
+        _dbFactory = dbFactory;
     }
 
     public async Task<BrandingSettings> GetSettingsAsync()
     {
         try
         {
-            var settings = await _dbContext.BrandingSettings.FirstOrDefaultAsync();
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var settings = await db.BrandingSettings.AsNoTracking().FirstOrDefaultAsync();
             if (settings == null)
             {
                 settings = new BrandingSettings();
-                _dbContext.BrandingSettings.Add(settings);
-                await _dbContext.SaveChangesAsync();
+                db.BrandingSettings.Add(settings);
+                await db.SaveChangesAsync();
             }
             return settings;
         }
@@ -896,8 +1058,9 @@ public class BrandingService : IBrandingService
 
     public async Task<BrandingSettings> SaveSettingsAsync(BrandingSettings settings)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync();
         settings.UpdatedAt = DateTime.Now;
-        var existing = await _dbContext.BrandingSettings.FirstOrDefaultAsync();
+        var existing = await db.BrandingSettings.FirstOrDefaultAsync();
         if (existing != null)
         {
             existing.LogoEmoji = settings.LogoEmoji;
@@ -957,13 +1120,12 @@ public class BrandingService : IBrandingService
             existing.UpdateCheckUrl = settings.UpdateCheckUrl;
             existing.LoginHeroOverlayColor = settings.LoginHeroOverlayColor;
             existing.UpdatedAt = settings.UpdatedAt;
-            _dbContext.BrandingSettings.Update(existing);
         }
         else
         {
-            _dbContext.BrandingSettings.Add(settings);
+            db.BrandingSettings.Add(settings);
         }
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return existing ?? settings;
     }
 }
@@ -982,68 +1144,85 @@ public interface IDepartmentService
 
 public class DepartmentService : IDepartmentService
 {
-    private readonly RestaurantDbContext _dbContext;
-    public DepartmentService(RestaurantDbContext dbContext) => _dbContext = dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
+    public DepartmentService(IDbContextFactory<RestaurantDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<List<Department>> GetAllAsync()
-        => await _dbContext.Departments.OrderBy(d => d.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Departments.AsNoTracking().OrderBy(d => d.Name).ToListAsync();
+    }
 
     public async Task<Department> CreateAsync(Department department)
     {
-        _dbContext.Departments.Add(department);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        department.UserDepartments = new List<UserDepartment>();
+        db.Departments.Add(department);
+        await db.SaveChangesAsync();
         return department;
     }
 
     public async Task<Department> UpdateAsync(Department department)
     {
-        var existing = await _dbContext.Departments.FindAsync(department.Id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.Departments.FindAsync(department.Id);
         if (existing == null) throw new InvalidOperationException("Department not found");
         existing.Name = department.Name;
         existing.Icon = department.Icon;
         existing.Color = department.Color;
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return existing;
     }
 
     public async Task DeleteAsync(int id)
     {
-        var dept = await _dbContext.Departments.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var dept = await db.Departments.FindAsync(id);
         if (dept == null) return;
-        _dbContext.Departments.Remove(dept);
-        await _dbContext.SaveChangesAsync();
+        db.Departments.Remove(dept);
+        await db.SaveChangesAsync();
     }
 
     public async Task<List<UserDepartment>> GetUserDepartmentsAsync(int departmentId)
-        => await _dbContext.UserDepartments
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.UserDepartments
+            .AsNoTracking()
             .Include(ud => ud.User)
             .Where(ud => ud.DepartmentId == departmentId)
             .ToListAsync();
+    }
 
     public async Task AssignUserAsync(int departmentId, int userId)
     {
-        var exists = await _dbContext.UserDepartments
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var exists = await db.UserDepartments
             .AnyAsync(ud => ud.DepartmentId == departmentId && ud.UserId == userId);
         if (exists) return;
-        _dbContext.UserDepartments.Add(new UserDepartment { DepartmentId = departmentId, UserId = userId });
-        await _dbContext.SaveChangesAsync();
+        db.UserDepartments.Add(new UserDepartment { DepartmentId = departmentId, UserId = userId });
+        await db.SaveChangesAsync();
     }
 
     public async Task RemoveUserAsync(int departmentId, int userId)
     {
-        var ud = await _dbContext.UserDepartments
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var ud = await db.UserDepartments
             .FirstOrDefaultAsync(x => x.DepartmentId == departmentId && x.UserId == userId);
         if (ud == null) return;
-        _dbContext.UserDepartments.Remove(ud);
-        await _dbContext.SaveChangesAsync();
+        db.UserDepartments.Remove(ud);
+        await db.SaveChangesAsync();
     }
 
     public async Task<List<Department>> GetUserDepartmentsForUserAsync(int userId)
-        => await _dbContext.UserDepartments
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.UserDepartments
+            .AsNoTracking()
             .Include(ud => ud.Department)
             .Where(ud => ud.UserId == userId)
             .Select(ud => ud.Department!)
             .ToListAsync();
+    }
 }
 
 public interface ICategoryDepartmentService
@@ -1059,47 +1238,62 @@ public interface ICategoryDepartmentService
 
 public class CategoryDepartmentService : ICategoryDepartmentService
 {
-    private readonly RestaurantDbContext _dbContext;
-    public CategoryDepartmentService(RestaurantDbContext dbContext) => _dbContext = dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
+    public CategoryDepartmentService(IDbContextFactory<RestaurantDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<List<CategoryDepartment>> GetAllAsync()
-        => await _dbContext.CategoryDepartments.Include(cd => cd.Category).Include(cd => cd.Department).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.CategoryDepartments.AsNoTracking().Include(cd => cd.Category).Include(cd => cd.Department).ToListAsync();
+    }
 
     public async Task<CategoryDepartment> CreateAsync(CategoryDepartment cd)
     {
-        _dbContext.CategoryDepartments.Add(cd);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        cd.Category = null;
+        cd.Department = null;
+        db.CategoryDepartments.Add(cd);
+        await db.SaveChangesAsync();
         return cd;
     }
 
     public async Task DeleteAsync(int id)
     {
-        var cd = await _dbContext.CategoryDepartments.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var cd = await db.CategoryDepartments.FindAsync(id);
         if (cd == null) return;
-        _dbContext.CategoryDepartments.Remove(cd);
-        await _dbContext.SaveChangesAsync();
+        db.CategoryDepartments.Remove(cd);
+        await db.SaveChangesAsync();
     }
 
     public async Task<List<CategoryDepartment>> GetDepartmentsForCategoryAsync(int categoryId)
-        => await _dbContext.CategoryDepartments.Include(cd => cd.Department).Where(cd => cd.CategoryId == categoryId).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.CategoryDepartments.AsNoTracking().Include(cd => cd.Department).Where(cd => cd.CategoryId == categoryId).ToListAsync();
+    }
 
     public async Task<List<CategoryDepartment>> GetCategoriesForDepartmentAsync(int departmentId)
-        => await _dbContext.CategoryDepartments.Include(cd => cd.Category).Where(cd => cd.DepartmentId == departmentId).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.CategoryDepartments.AsNoTracking().Include(cd => cd.Category).Where(cd => cd.DepartmentId == departmentId).ToListAsync();
+    }
 
     public async Task AssignCategoryAsync(int departmentId, int categoryId)
     {
-        var exists = await _dbContext.CategoryDepartments.AnyAsync(cd => cd.DepartmentId == departmentId && cd.CategoryId == categoryId);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var exists = await db.CategoryDepartments.AnyAsync(cd => cd.DepartmentId == departmentId && cd.CategoryId == categoryId);
         if (exists) return;
-        _dbContext.CategoryDepartments.Add(new CategoryDepartment { DepartmentId = departmentId, CategoryId = categoryId });
-        await _dbContext.SaveChangesAsync();
+        db.CategoryDepartments.Add(new CategoryDepartment { DepartmentId = departmentId, CategoryId = categoryId });
+        await db.SaveChangesAsync();
     }
 
     public async Task RemoveCategoryAsync(int departmentId, int categoryId)
     {
-        var cd = await _dbContext.CategoryDepartments.FirstOrDefaultAsync(x => x.DepartmentId == departmentId && x.CategoryId == categoryId);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var cd = await db.CategoryDepartments.FirstOrDefaultAsync(x => x.DepartmentId == departmentId && x.CategoryId == categoryId);
         if (cd == null) return;
-        _dbContext.CategoryDepartments.Remove(cd);
-        await _dbContext.SaveChangesAsync();
+        db.CategoryDepartments.Remove(cd);
+        await db.SaveChangesAsync();
     }
 }
 
@@ -1116,43 +1310,80 @@ public interface IMenuItemService
 
 public class MenuItemService : IMenuItemService
 {
-    private readonly RestaurantDbContext _dbContext;
-    public MenuItemService(RestaurantDbContext dbContext) => _dbContext = dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
+    public MenuItemService(IDbContextFactory<RestaurantDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<List<MenuItem>> GetAllAsync()
-        => await _dbContext.MenuItems.OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.MenuItems.AsNoTracking().OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
+    }
 
     public async Task<List<MenuItem>> GetAvailableAsync()
-        => await _dbContext.MenuItems.Where(m => m.IsAvailable).OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.MenuItems.AsNoTracking().Where(m => m.IsAvailable).OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
+    }
 
     public async Task<List<string>> GetCategoriesAsync()
-        => await _dbContext.MenuItems.Where(m => m.Category != null).Select(m => m.Category!).Distinct().OrderBy(c => c).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.MenuItems.AsNoTracking().Where(m => m.Category != null).Select(m => m.Category!).Distinct().OrderBy(c => c).ToListAsync();
+    }
 
     public async Task<MenuItem?> GetAsync(int id)
-        => await _dbContext.MenuItems.FindAsync(id);
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.MenuItems.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+    }
 
     public async Task<MenuItem> CreateAsync(MenuItem item)
     {
-        _dbContext.MenuItems.Add(item);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        if (item.CategoryId.HasValue) item.CategoryNav = null;
+        if (item.InventoryItemId.HasValue) item.InventoryItem = null;
+        db.MenuItems.Add(item);
+        await db.SaveChangesAsync();
         return item;
     }
 
     public async Task<MenuItem> UpdateAsync(MenuItem item)
     {
-        item.UpdatedAt = DateTime.Now;
-        _dbContext.MenuItems.Update(item);
-        await _dbContext.SaveChangesAsync();
-        return item;
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.MenuItems.FindAsync(item.Id);
+        if (existing == null)
+        {
+            item.CategoryNav = null;
+            item.InventoryItem = null;
+            item.UpdatedAt = DateTime.Now;
+            db.MenuItems.Update(item);
+            await db.SaveChangesAsync();
+            return item;
+        }
+
+        existing.Name = item.Name;
+        existing.Description = item.Description;
+        existing.Price = item.Price;
+        existing.Category = item.Category;
+        existing.SubCategory = item.SubCategory;
+        existing.CategoryId = item.CategoryId;
+        existing.InventoryItemId = item.InventoryItemId;
+        existing.IsAvailable = item.IsAvailable;
+        existing.ImageEmoji = item.ImageEmoji;
+        existing.ImagePath = item.ImagePath;
+        existing.UpdatedAt = DateTime.Now;
+        await db.SaveChangesAsync();
+        return existing;
     }
 
     public async Task DeleteAsync(int id)
     {
-        var item = await _dbContext.MenuItems.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var item = await db.MenuItems.FindAsync(id);
         if (item != null)
         {
-            _dbContext.MenuItems.Remove(item);
-            await _dbContext.SaveChangesAsync();
+            db.MenuItems.Remove(item);
+            await db.SaveChangesAsync();
         }
     }
 }
@@ -1168,38 +1399,48 @@ public interface ISubCategoryService
 
 public class SubCategoryService : ISubCategoryService
 {
-    private readonly RestaurantDbContext _dbContext;
-    public SubCategoryService(RestaurantDbContext dbContext) => _dbContext = dbContext;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
+    public SubCategoryService(IDbContextFactory<RestaurantDbContext> dbFactory) => _dbFactory = dbFactory;
 
     public async Task<List<SubCategory>> GetAllAsync()
-        => await _dbContext.SubCategories.Include(sc => sc.Category).OrderBy(sc => sc.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.SubCategories.AsNoTracking().Include(sc => sc.Category).OrderBy(sc => sc.Name).ToListAsync();
+    }
 
     public async Task<List<SubCategory>> GetByCategoryAsync(int categoryId)
-        => await _dbContext.SubCategories.Where(sc => sc.CategoryId == categoryId).OrderBy(sc => sc.Name).ToListAsync();
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.SubCategories.AsNoTracking().Where(sc => sc.CategoryId == categoryId).OrderBy(sc => sc.Name).ToListAsync();
+    }
 
     public async Task<SubCategory> CreateAsync(SubCategory sc)
     {
-        _dbContext.SubCategories.Add(sc);
-        await _dbContext.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        if (sc.CategoryId > 0) sc.Category = null;
+        db.SubCategories.Add(sc);
+        await db.SaveChangesAsync();
         return sc;
     }
 
     public async Task<SubCategory> UpdateAsync(SubCategory sc)
     {
-        var existing = await _dbContext.SubCategories.FindAsync(sc.Id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.SubCategories.FindAsync(sc.Id);
         if (existing == null) throw new InvalidOperationException("Sub-category not found");
         existing.Name = sc.Name;
         existing.CategoryId = sc.CategoryId;
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return existing;
     }
 
     public async Task DeleteAsync(int id)
     {
-        var sc = await _dbContext.SubCategories.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var sc = await db.SubCategories.FindAsync(id);
         if (sc == null) return;
-        _dbContext.SubCategories.Remove(sc);
-        await _dbContext.SaveChangesAsync();
+        db.SubCategories.Remove(sc);
+        await db.SaveChangesAsync();
     }
 }
 
@@ -1215,16 +1456,18 @@ public interface IWaiterService
 
 public class WaiterService : IWaiterService
 {
-    private readonly RestaurantDbContext _db;
+    private readonly IDbContextFactory<RestaurantDbContext> _dbFactory;
 
-    public WaiterService(RestaurantDbContext db)
+    public WaiterService(IDbContextFactory<RestaurantDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
 
     public async Task<List<Waiter>> GetActiveWaitersAsync()
     {
-        return await _db.Waiters
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Waiters
+            .AsNoTracking()
             .Where(w => w.IsActive)
             .OrderBy(w => w.Code)
             .ToListAsync();
@@ -1232,37 +1475,48 @@ public class WaiterService : IWaiterService
 
     public async Task<List<Waiter>> GetAllWaitersAsync()
     {
-        return await _db.Waiters
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Waiters
+            .AsNoTracking()
             .OrderBy(w => w.Code)
             .ToListAsync();
     }
 
     public async Task<Waiter?> GetWaiterByIdAsync(int id)
     {
-        return await _db.Waiters.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.Waiters.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id);
     }
 
     public async Task<Waiter> AddWaiterAsync(Waiter waiter)
     {
-        _db.Waiters.Add(waiter);
-        await _db.SaveChangesAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        db.Waiters.Add(waiter);
+        await db.SaveChangesAsync();
         return waiter;
     }
 
     public async Task<Waiter> UpdateWaiterAsync(Waiter waiter)
     {
-        _db.Waiters.Update(waiter);
-        await _db.SaveChangesAsync();
-        return waiter;
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var existing = await db.Waiters.FindAsync(waiter.Id);
+        if (existing == null) throw new InvalidOperationException("Waiter not found");
+        existing.Name = waiter.Name;
+        existing.Code = waiter.Code;
+        existing.Phone = waiter.Phone;
+        existing.IsActive = waiter.IsActive;
+        await db.SaveChangesAsync();
+        return existing;
     }
 
     public async Task DeleteWaiterAsync(int id)
     {
-        var waiter = await _db.Waiters.FindAsync(id);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var waiter = await db.Waiters.FindAsync(id);
         if (waiter != null)
         {
-            _db.Waiters.Remove(waiter);
-            await _db.SaveChangesAsync();
+            db.Waiters.Remove(waiter);
+            await db.SaveChangesAsync();
         }
     }
 }

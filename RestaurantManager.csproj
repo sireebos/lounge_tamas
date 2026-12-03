@@ -7,9 +7,15 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.3.2</Version>
-    <AssemblyVersion>2.3.2.0</AssemblyVersion>
-    <FileVersion>2.3.2.0</FileVersion>
+    <Version>2.3.3</Version>
+    <AssemblyVersion>2.3.3.0</AssemblyVersion>
+    <FileVersion>2.3.3.0</FileVersion>
+    <Product>Tamas Lounge POS</Product>
+    <Title>Tamas Lounge Point of Sale</Title>
+    <Description>Tamas Lounge Point of Sale &amp; Inventory Management Platform</Description>
+    <Company>imax Digital Fusion</Company>
+    <Authors>imax Digital Fusion</Authors>
+    <Copyright>Copyright © 2026 Tamas Lounge / imax Digital Fusion</Copyright>
     <RootNamespace>RestaurantManager</RootNamespace>
     <AssemblyName>TamasLounge</AssemblyName>
   </PropertyGroup>

@@ -654,11 +654,13 @@ public class BrandingSettings
         set => _titleBarBackgroundColor = value ?? "#ffffff";
     }
 
-    private string? _updateCheckUrl = "https://tanzahost.com/api/restaurant-manager/version.json";
+    public const string DefaultGitHubUpdateUrl = "https://api.github.com/repos/sireebos/lounge_tamas/releases/latest";
+
+    private string? _updateCheckUrl = DefaultGitHubUpdateUrl;
     public string? UpdateCheckUrl
     {
-        get => string.IsNullOrEmpty(_updateCheckUrl) ? "https://tanzahost.com/api/restaurant-manager/version.json" : _updateCheckUrl;
-        set => _updateCheckUrl = value ?? "https://tanzahost.com/api/restaurant-manager/version.json";
+        get => string.IsNullOrEmpty(_updateCheckUrl) ? DefaultGitHubUpdateUrl : _updateCheckUrl;
+        set => _updateCheckUrl = string.IsNullOrWhiteSpace(value) ? DefaultGitHubUpdateUrl : value.Trim();
     }
 
     private string? _loginHeroOverlayColor = "#85ff5722";

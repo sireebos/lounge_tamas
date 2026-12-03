@@ -1,0 +1,7 @@
+{
+  "version": "2.3.3",
+  "release_date": "2026-12-02",
+  "download_url": "https://github.com/sireebos/lounge_tamas/releases/download/v2.3.3/TamasLounge_Setup_v2.3.3.exe",
+  "is_mandatory": false,
+  "release_notes": "v2.3.3: Hardened SQLite concurrency (WAL + 15s busy timeout + pooled factory isolation), Authenticode-signed Windows installer with certificate trust registration, and in-app GitHub auto-updates."
+}
