@@ -76,7 +76,7 @@ public partial class App : Application
             // Show Splash Welcome Screen first (unless headless test or screenshot mode)
             Views.SplashWindow? splash = null;
             DateTime splashStart = DateTime.UtcNow;
-            if (!e.Args.Contains("--verify") && !e.Args.Contains("-v") && !e.Args.Contains("--capture-orders") && !e.Args.Contains("--capture-waiter-prompt") && !e.Args.Contains("--capture-splash") && !e.Args.Contains("--capture-reports") && !e.Args.Contains("--preview-receipt") && !e.Args.Contains("--inspect-branding") && !e.Args.Contains("--test-dashboard") && !e.Args.Contains("--generate-default-db"))
+            if (!e.Args.Contains("--verify") && !e.Args.Contains("-v") && !e.Args.Contains("--stress-test") && !e.Args.Contains("--capture-orders") && !e.Args.Contains("--capture-waiter-prompt") && !e.Args.Contains("--capture-splash") && !e.Args.Contains("--capture-reports") && !e.Args.Contains("--preview-receipt") && !e.Args.Contains("--inspect-branding") && !e.Args.Contains("--test-dashboard") && !e.Args.Contains("--generate-default-db"))
             {
                 splash = new Views.SplashWindow();
                 splash.Show();
@@ -123,6 +123,13 @@ public partial class App : Application
             if (e.Args.Contains("--verify") || e.Args.Contains("-v"))
             {
                 await RunHeadlessVerificationAsync();
+                Shutdown(0);
+                return;
+            }
+
+            if (e.Args.Contains("--stress-test"))
+            {
+                await RunStressTestAsync();
                 Shutdown(0);
                 return;
             }
@@ -1944,6 +1951,280 @@ public partial class App : Application
             Console.WriteLine($"\nFAIL: {ex.Message} -> {ex.InnerException?.Message}");
             Console.WriteLine(ex.StackTrace);
             Environment.Exit(1);
+        }
+    }
+
+    private sealed class StressDbContextFactory : IDbContextFactory<RestaurantDbContext>
+    {
+        private readonly DbContextOptions<RestaurantDbContext> _options;
+        public StressDbContextFactory(string dbPath)
+        {
+            var builder = new DbContextOptionsBuilder<RestaurantDbContext>();
+            RestaurantDbContext.ConfigureSqliteOptions(builder, dbPath);
+            _options = builder.Options;
+        }
+        public RestaurantDbContext CreateDbContext() => new RestaurantDbContext(_options);
+        public Task<RestaurantDbContext> CreateDbContextAsync(System.Threading.CancellationToken ct = default)
+            => Task.FromResult(CreateDbContext());
+    }
+
+    private static async Task RunStressTestAsync()
+    {
+        var stressDir = Path.Combine(Path.GetTempPath(), $"TamasLounge_Stress_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stressDir);
+        var stressDbPath = Path.Combine(stressDir, "stress.db");
+        var totalSw = System.Diagnostics.Stopwatch.StartNew();
+
+        Console.WriteLine("==================================================================");
+        Console.WriteLine("TAMAS LOUNGE POS - HIGH-VOLUME END-TO-END STRESS TEST");
+        Console.WriteLine($"Isolated DB: {stressDbPath}");
+        Console.WriteLine("==================================================================");
+
+        try
+        {
+            var factory = new StressDbContextFactory(stressDbPath);
+            await using (var initDb = await factory.CreateDbContextAsync())
+            {
+                await initDb.Database.EnsureCreatedAsync();
+                initDb.EnableWalMode();
+            }
+
+            var invService = new Services.InventoryService(factory);
+            var menuService = new Services.MenuItemService(factory);
+            var orderService = new Services.OrderService(factory);
+            var catService = new Services.CategoryService(factory);
+            var deptService = new Services.DepartmentService(factory);
+            var catDeptService = new Services.CategoryDepartmentService(factory);
+            var userService = new Services.UserService(factory);
+            var waiterService = new Services.WaiterService(factory);
+            var brandingService = new Services.BrandingService(factory);
+            var reconService = new Services.InventoryReconciliationService(factory);
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await brandingService.SaveSettingsAsync(new BrandingSettings { BusinessNameLine1 = "Stress Lounge", ShowDemoLogin = true });
+
+            var depts = new List<Department>();
+            for (int d = 1; d <= 5; d++)
+                depts.Add(await deptService.CreateAsync(new Department { Name = $"Dept {d}", Icon = "🏢", Color = "#ff5722" }));
+
+            var cats = new List<Category>();
+            for (int c = 1; c <= 15; c++)
+            {
+                var cat = await catService.CreateAsync(new Category { Name = $"Stress Cat {c}", SortOrder = c, DepartmentId = depts[c % depts.Count].Id });
+                cats.Add(cat);
+                await catDeptService.AssignCategoryAsync(depts[c % depts.Count].Id, cat.Id);
+            }
+
+            var waiters = new List<Waiter>();
+            for (int w = 1; w <= 20; w++)
+                waiters.Add(await waiterService.AddWaiterAsync(new Waiter { Code = $"SW{w:D2}", Name = $"Waiter {w}", Phone = $"08000000{w:D2}", IsActive = true }));
+
+            var users = new List<User>();
+            for (int u = 1; u <= 15; u++)
+            {
+                var usr = await userService.CreateUserAsync(new User { Name = $"Operator {u}", Email = $"stress{u}@tamas.test", Password = "Password123!", Role = u == 1 ? "admin" : "staff", Status = "active" });
+                users.Add(usr);
+                await deptService.AssignUserAsync(depts[u % depts.Count].Id, usr.Id);
+            }
+
+            bool dupBlocked = false;
+            try { await userService.CreateUserAsync(new User { Name = "Dup", Email = "stress1@tamas.test", Password = "x", Role = "staff" }); }
+            catch (InvalidOperationException) { dupBlocked = true; }
+            if (!dupBlocked) throw new Exception("Duplicate user email check did not block duplicate.");
+
+            var authOk = await userService.AuthenticateAsync("stress1@tamas.test", "Password123!");
+            if (authOk == null) throw new Exception("BCrypt auth failed under stress setup.");
+            Console.WriteLine($"[PHASE 1] Org, Users (BCrypt) & Waiters (5 depts, 15 cats, 20 waiters, 15 users): PASS ({sw.ElapsedMilliseconds} ms)");
+
+            // Phase 2: 300 Inventory Items + 300 MenuItems + 150 Restocks
+            sw.Restart();
+            var invItems = new List<InventoryItem>(300);
+            for (int i = 1; i <= 300; i++)
+            {
+                var cat = cats[i % cats.Count];
+                invItems.Add(await invService.CreateItemAsync(new InventoryItem
+                {
+                    Name = $"Stress Drink #{i} & 'Special' ₦",
+                    Category = cat.Name,
+                    SubCategory = $"Sub {(i % 6) + 1}",
+                    CategoryId = (i % 15 == 0) ? 999999 : cat.Id,
+                    Unit = "Bottle",
+                    Quantity = 250,
+                    MinLevel = 15,
+                    ReorderQuantity = 50,
+                    CostPrice = 500m + (i * 10m),
+                    Sku = $"STR-{i:D4}"
+                }));
+            }
+
+            for (int i = 0; i < 300; i++)
+            {
+                var inv = invItems[i];
+                await menuService.CreateAsync(new MenuItem
+                {
+                    Name = inv.Name,
+                    Category = inv.Category,
+                    SubCategory = inv.SubCategory,
+                    CategoryId = inv.CategoryId,
+                    InventoryItemId = inv.Id,
+                    Price = inv.CostPrice + 500m,
+                    IsAvailable = true
+                });
+            }
+
+            for (int i = 0; i < 150; i++)
+            {
+                await invService.UpdateQuantityAsync(invItems[i].Id, 300);
+                if (i < 50) await reconService.RecordStockAdjustmentAsync(invItems[i].Id, 10, "Bulk intake stress");
+            }
+            Console.WriteLine($"[PHASE 2] 300 Inventory + 300 MenuItems + 200 Stock Adjustments: PASS ({sw.ElapsedMilliseconds} ms)");
+
+            // Phase 3: 400 Sequential Orders (1,200 OrderItems)
+            sw.Restart();
+            var pendingOrderIds = new List<int>();
+            var completedOrderIds = new List<int>();
+            string[] methods = { "cash", "transfer", "pos", "cash_transfer", "cash_pos" };
+            for (int o = 1; o <= 400; o++)
+            {
+                bool isPending = (o % 4 == 0);
+                var i1 = invItems[(o * 3) % 250];
+                var i2 = invItems[((o * 3) + 1) % 250];
+                var i3 = invItems[((o * 3) + 2) % 250];
+                var w = waiters[o % waiters.Count];
+                var u = users[o % users.Count];
+
+                var created = await orderService.CreateOrderAsync(new Order
+                {
+                    OrderNumber = $"ST-{o:D5}",
+                    UserId = (o % 20 == 0) ? 0 : u.Id,
+                    WaiterId = (o % 25 == 0) ? 0 : w.Id,
+                    WaiterName = w.Name,
+                    TableNumber = ((o % 30) + 1).ToString(),
+                    Status = isPending ? "pending" : "completed",
+                    PaymentMethod = methods[o % methods.Length],
+                    Total = (i1.CostPrice + i2.CostPrice + i3.CostPrice + 1500m),
+                    Items = new List<OrderItem>
+                    {
+                        new OrderItem { InventoryItemId = i1.Id, ItemName = i1.Name, Quantity = 1, Price = i1.CostPrice + 500m },
+                        new OrderItem { InventoryItemId = i2.Id, ItemName = i2.Name, Quantity = 1, Price = i2.CostPrice + 500m },
+                        new OrderItem { InventoryItemId = i3.Id, ItemName = i3.Name, Quantity = 1, Price = i3.CostPrice + 500m }
+                    }
+                });
+                if (isPending) pendingOrderIds.Add(created.Id);
+                else completedOrderIds.Add(created.Id);
+            }
+            Console.WriteLine($"[PHASE 3] 400 Orders / 1,200 OrderItems Created: PASS ({sw.ElapsedMilliseconds} ms)");
+
+            // Phase 4: 24-Worker Concurrency Storm
+            sw.Restart();
+            var stormTasks = new List<Task>();
+            for (int t = 0; t < 24; t++)
+            {
+                int workerIdx = t;
+                stormTasks.Add(Task.Run(async () =>
+                {
+                    if (workerIdx < 8)
+                    {
+                        for (int k = 0; k < 5; k++)
+                        {
+                            var it = invItems[250 + ((workerIdx * 5 + k) % 50)];
+                            await orderService.CreateOrderAsync(new Order
+                            {
+                                OrderNumber = $"STM-{workerIdx}-{k}",
+                                UserId = users[0].Id,
+                                WaiterId = waiters[workerIdx % waiters.Count].Id,
+                                WaiterName = waiters[workerIdx % waiters.Count].Name,
+                                TableNumber = "99",
+                                Status = "completed",
+                                PaymentMethod = "cash",
+                                Total = it.CostPrice,
+                                Items = new List<OrderItem> { new OrderItem { InventoryItemId = it.Id, ItemName = it.Name, Quantity = 1, Price = it.CostPrice } }
+                            });
+                        }
+                    }
+                    else if (workerIdx < 14)
+                    {
+                        for (int k = 0; k < 5; k++)
+                            await invService.UpdateQuantityAsync(invItems[250 + workerIdx + k].Id, 280 + k);
+                    }
+                    else if (workerIdx < 20)
+                    {
+                        for (int k = 0; k < 5; k++)
+                        {
+                            _ = await invService.GetAllItemsAsync();
+                            _ = await orderService.GetOrdersAsync(DateTime.Today);
+                            _ = await invService.GetLowStockItemsAsync();
+                        }
+                    }
+                    else
+                    {
+                        _ = await reconService.GenerateDailyStockReportAsync(DateTime.Today);
+                    }
+                }));
+            }
+            await Task.WhenAll(stormTasks);
+            Console.WriteLine($"[PHASE 4] 24-Worker Concurrent Read/Write/Reconcile Storm: PASS ({sw.ElapsedMilliseconds} ms)");
+
+            // Phase 5: Heavy Updates & FK-Safe Deletions
+            sw.Restart();
+            foreach (var pid in pendingOrderIds.Take(50))
+            {
+                var ord = await orderService.GetOrderByIdAsync(pid);
+                if (ord != null)
+                {
+                    ord.Status = "completed";
+                    await orderService.UpdateOrderAsync(ord);
+                }
+            }
+            foreach (var cid in completedOrderIds.Take(30))
+                await orderService.DeleteOrderAsync(cid);
+
+            // Delete 50 inventory items that ARE actively referenced by OrderItems, MenuItems & InventoryLogs!
+            for (int i = 0; i < 50; i++)
+                await invService.DeleteItemAsync(invItems[i].Id);
+
+            await catService.DeleteItemsInCategoryAsync(cats[0].Name);
+            await catService.DeleteAsync(cats[0].Id);
+            await deptService.DeleteAsync(depts[0].Id);
+            Console.WriteLine($"[PHASE 5] 50 Order Updates, 30 Order Deletes, 50 Referenced Inventory Deletes & Category/Dept Deletes: PASS ({sw.ElapsedMilliseconds} ms)");
+
+            // Phase 6: Reporting, Receipt Generation & Online Backup Under Load
+            sw.Restart();
+            var sheet = await reconService.GenerateDailyStockReportAsync(DateTime.Today);
+            await reconService.SaveDailyStockSnapshotAsync(DateTime.Today);
+            await reconService.SaveDailyStockSnapshotAsync(DateTime.Today); // Idempotent overwrite
+
+            var allOrders = await orderService.GetOrdersAsync();
+            foreach (var ord in allOrders.Take(50))
+            {
+                var txt = Services.Infrastructure.ReceiptPrinterService.GenerateReceiptText(ord, new BrandingSettings { BusinessNameLine1 = null! }, "Admin");
+                if (string.IsNullOrEmpty(txt)) throw new Exception("Receipt generation returned empty text.");
+            }
+
+            var backupPath = Path.Combine(stressDir, "stress_backup.db");
+            if (!Services.DatabaseRecoveryService.CreateManualBackup(stressDbPath, backupPath, out var backupErr))
+                throw new Exception($"Online backup failed: {backupErr}");
+            if (!Services.DatabaseRecoveryService.VerifyDatabaseIntegrity(backupPath))
+                throw new Exception("Stress backup failed PRAGMA integrity_check.");
+
+            var leakedTemps = Directory.GetFiles(stressDir, "temp_*.db").Length;
+            if (leakedTemps > 0) throw new Exception($"Leaked {leakedTemps} temporary backup files.");
+
+            Console.WriteLine($"[PHASE 6] Reconciliation ({sheet.Count} rows), 50 Receipts & Verified Online Backup: PASS ({sw.ElapsedMilliseconds} ms)");
+            Console.WriteLine("==================================================================");
+            Console.WriteLine($"STRESS TEST PASSED WITH ZERO ERRORS IN {totalSw.ElapsedMilliseconds} ms!");
+            Console.WriteLine("==================================================================");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"STRESS TEST FAILED: {Services.ExceptionHelper.FormatDetailedMessage(ex)}");
+            Console.Error.WriteLine(ex.ToString());
+            Environment.Exit(1);
+        }
+        finally
+        {
+            RestaurantDbContext.CheckpointAndCloseAll(stressDbPath);
+            try { if (Directory.Exists(stressDir)) Directory.Delete(stressDir, recursive: true); } catch { }
         }
     }
 }
