@@ -15,9 +15,9 @@ namespace RestaurantManager.Services.Infrastructure
         {
             var sb = new StringBuilder();
             sb.AppendLine("========================================");
-            sb.AppendLine(branding.BusinessNameLine1.ToUpperInvariant());
-            sb.AppendLine(branding.BusinessNameLine2);
-            sb.AppendLine(branding.ReceiptHeader);
+            sb.AppendLine((branding?.BusinessNameLine1 ?? "TAMA'S LOUNGE").ToUpperInvariant());
+            sb.AppendLine(branding?.BusinessNameLine2 ?? "");
+            sb.AppendLine(branding?.ReceiptHeader ?? "");
             sb.AppendLine("========================================");
             sb.AppendLine($"Order #:      {order.OrderNumber}");
             sb.AppendLine($"Date & Time:  {order.CreatedAt:dd-MMM-yyyy HH:mm}");
@@ -27,7 +27,7 @@ namespace RestaurantManager.Services.Infrastructure
             sb.AppendLine($"Payment:      {order.PaymentMethod?.ToUpperInvariant() ?? "CASH"}");
             sb.AppendLine("----------------------------------------");
 
-            foreach (var it in order.Items)
+            foreach (var it in order.Items ?? (System.Collections.Generic.IEnumerable<OrderItem>)Array.Empty<OrderItem>())
             {
                 var name = it.ItemName;
                 sb.AppendLine(name);

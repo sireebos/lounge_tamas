@@ -996,7 +996,7 @@ public partial class InventoryView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Import error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Import error: {RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex)}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

@@ -1748,7 +1748,7 @@ public partial class OrdersView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Error loading orders: {ex.Message}");
+            MessageBox.Show($"Error loading orders: {RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex)}");
         }
     }
 
@@ -1762,9 +1762,9 @@ public partial class OrdersView : UserControl
         var orders = _allOrders.AsEnumerable();
 
         if (statusFilter != "All Orders")
-            orders = orders.Where(o => o.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase));
+            orders = orders.Where(o => string.Equals(o.Status, statusFilter, StringComparison.OrdinalIgnoreCase));
         if (!string.IsNullOrEmpty(searchText))
-            orders = orders.Where(o => o.OrderNumber.ToLower().Contains(searchText)
+            orders = orders.Where(o => (o.OrderNumber ?? "").ToLower().Contains(searchText)
                 || (o.Notes?.ToLower().Contains(searchText) ?? false)
                 || o.TableId?.ToString().Contains(searchText) == true);
 
@@ -2214,7 +2214,7 @@ public partial class OrdersView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Error: {ex.Message}", "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Error: {RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex)}", "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -2239,9 +2239,9 @@ public partial class OrdersView : UserControl
             var statusFilter = (HistoryStatusFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All Orders";
             var orders = _allOrders.AsEnumerable();
             if (statusFilter != "All Orders")
-                orders = orders.Where(o => o.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase));
+                orders = orders.Where(o => string.Equals(o.Status, statusFilter, StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(searchText))
-                orders = orders.Where(o => o.OrderNumber.ToLower().Contains(searchText)
+                orders = orders.Where(o => (o.OrderNumber ?? "").ToLower().Contains(searchText)
                     || (o.Notes?.ToLower().Contains(searchText) ?? false)
                     || o.TableId?.ToString().Contains(searchText) == true);
             foreach (var o in orders)
@@ -2297,7 +2297,7 @@ public partial class OrdersView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Error: {ex.Message}", "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Error: {RestaurantManager.Services.ExceptionHelper.FormatDetailedMessage(ex)}", "Delete Error", MessageBoxButton.OK, MessageBoxImage.Error);
             LoadOrderHistory();
         }
     }

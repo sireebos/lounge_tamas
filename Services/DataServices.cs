@@ -1344,8 +1344,20 @@ public class DepartmentService : IDepartmentService
         await using var db = await _dbFactory.CreateDbContextAsync();
         var dept = await db.Departments.FindAsync(id);
         if (dept == null) return;
-        db.Departments.Remove(dept);
-        await db.SaveChangesAsync();
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE Categories SET DepartmentId = NULL WHERE DepartmentId = {0}", id);
+            db.Departments.Remove(dept);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<List<UserDepartment>> GetUserDepartmentsAsync(int departmentId)
@@ -1360,7 +1372,12 @@ public class DepartmentService : IDepartmentService
 
     public async Task AssignUserAsync(int departmentId, int userId)
     {
+        if (departmentId <= 0 || userId <= 0) return;
         await using var db = await _dbFactory.CreateDbContextAsync();
+        if (!await db.Departments.AnyAsync(d => d.Id == departmentId) ||
+            !await db.Users.AnyAsync(u => u.Id == userId))
+            return;
+
         var exists = await db.UserDepartments
             .AnyAsync(ud => ud.DepartmentId == departmentId && ud.UserId == userId);
         if (exists) return;
@@ -1445,7 +1462,12 @@ public class CategoryDepartmentService : ICategoryDepartmentService
 
     public async Task AssignCategoryAsync(int departmentId, int categoryId)
     {
+        if (departmentId <= 0 || categoryId <= 0) return;
         await using var db = await _dbFactory.CreateDbContextAsync();
+        if (!await db.Departments.AnyAsync(d => d.Id == departmentId) ||
+            !await db.Categories.AnyAsync(c => c.Id == categoryId))
+            return;
+
         var exists = await db.CategoryDepartments.AnyAsync(cd => cd.DepartmentId == departmentId && cd.CategoryId == categoryId);
         if (exists) return;
         db.CategoryDepartments.Add(new CategoryDepartment { DepartmentId = departmentId, CategoryId = categoryId });
@@ -1502,11 +1524,28 @@ public class MenuItemService : IMenuItemService
         return await db.MenuItems.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
     }
 
+    private static async Task SanitizeMenuItemForeignKeysAsync(RestaurantDbContext db, MenuItem item)
+    {
+        item.CategoryNav = null;
+        item.InventoryItem = null;
+
+        if (item.CategoryId.HasValue)
+        {
+            if (item.CategoryId.Value <= 0 || !await db.Categories.AnyAsync(c => c.Id == item.CategoryId.Value))
+                item.CategoryId = null;
+        }
+
+        if (item.InventoryItemId.HasValue)
+        {
+            if (item.InventoryItemId.Value <= 0 || !await db.InventoryItems.AnyAsync(i => i.Id == item.InventoryItemId.Value))
+                item.InventoryItemId = null;
+        }
+    }
+
     public async Task<MenuItem> CreateAsync(MenuItem item)
     {
         await using var db = await _dbFactory.CreateDbContextAsync();
-        if (item.CategoryId.HasValue) item.CategoryNav = null;
-        if (item.InventoryItemId.HasValue) item.InventoryItem = null;
+        await SanitizeMenuItemForeignKeysAsync(db, item);
         db.MenuItems.Add(item);
         await db.SaveChangesAsync();
         return item;
@@ -1517,14 +1556,7 @@ public class MenuItemService : IMenuItemService
         await using var db = await _dbFactory.CreateDbContextAsync();
         var existing = await db.MenuItems.FindAsync(item.Id);
         if (existing == null)
-        {
-            item.CategoryNav = null;
-            item.InventoryItem = null;
-            item.UpdatedAt = DateTime.Now;
-            db.MenuItems.Update(item);
-            await db.SaveChangesAsync();
-            return item;
-        }
+            throw new InvalidOperationException("Menu item not found");
 
         existing.Name = item.Name;
         existing.Description = item.Description;
@@ -1537,6 +1569,7 @@ public class MenuItemService : IMenuItemService
         existing.ImageEmoji = item.ImageEmoji;
         existing.ImagePath = item.ImagePath;
         existing.UpdatedAt = DateTime.Now;
+        await SanitizeMenuItemForeignKeysAsync(db, existing);
         await db.SaveChangesAsync();
         return existing;
     }
