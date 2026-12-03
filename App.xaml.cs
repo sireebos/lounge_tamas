@@ -1476,7 +1476,9 @@ public partial class App : Application
             if (currentBrandingSetting != null)
             {
                 bool bModified = false;
-                if (currentBrandingSetting.BusinessNameLine1 != "Tamas Lounge")
+                if (string.IsNullOrWhiteSpace(currentBrandingSetting.BusinessNameLine1) ||
+                    currentBrandingSetting.BusinessNameLine1.Contains("RestaurantManager", StringComparison.OrdinalIgnoreCase) ||
+                    currentBrandingSetting.BusinessNameLine1.Contains("Tama's Palace", StringComparison.OrdinalIgnoreCase))
                 {
                     currentBrandingSetting.BusinessNameLine1 = "Tamas Lounge";
                     currentBrandingSetting.BusinessNameLine2 = "Lounge & Bar";
@@ -1487,25 +1489,19 @@ public partial class App : Application
                 }
                 if (string.IsNullOrWhiteSpace(currentBrandingSetting.ReceiptHeader) ||
                     currentBrandingSetting.ReceiptHeader.Contains("AIRPORT ROAD") ||
-                    currentBrandingSetting.ReceiptHeader.Contains("Victoria Island") ||
-                    !currentBrandingSetting.ReceiptHeader.Contains("153 Benin auchi road"))
+                    currentBrandingSetting.ReceiptHeader.Contains("Victoria Island"))
                 {
                     currentBrandingSetting.ReceiptHeader = "153 Benin auchi road eyaen quarters\nTEL: +234 813 216 7507";
                     bModified = true;
                 }
-                if (currentBrandingSetting.TrademarkText != "Built by imax Digital Fusion - 2348033697365")
+                if (string.IsNullOrWhiteSpace(currentBrandingSetting.TrademarkText))
                 {
                     currentBrandingSetting.TrademarkText = "Built by imax Digital Fusion - 2348033697365";
                     bModified = true;
                 }
-                if (currentBrandingSetting.ReceiptFooter != "Thank you for your patronage!\nPlease visit us again.")
+                if (string.IsNullOrWhiteSpace(currentBrandingSetting.ReceiptFooter))
                 {
                     currentBrandingSetting.ReceiptFooter = "Thank you for your patronage!\nPlease visit us again.";
-                    bModified = true;
-                }
-                if (currentBrandingSetting.ShowDemoLogin)
-                {
-                    currentBrandingSetting.ShowDemoLogin = false;
                     bModified = true;
                 }
                 if (bModified) DbContext.SaveChanges();
@@ -1923,8 +1919,24 @@ public partial class App : Application
             }
             Console.WriteLine("PASS (FK references unlinked safely on delete & invalid FKs sanitized)");
 
+            Console.Write("[TEST 17] Testing ShowDemoLogin & custom BrandingSettings persistence across restarts... ");
+            var originalBranding = await BrandingService!.GetSettingsAsync();
+            var prevShowDemo = originalBranding.ShowDemoLogin;
+            originalBranding.ShowDemoLogin = true;
+            await BrandingService.SaveSettingsAsync(originalBranding);
+            await using (var restartDb = new RestaurantDbContext())
+            {
+                MenuSeedData.SeedDefaultClientBranding(restartDb);
+            }
+            var afterRestart = await BrandingService.GetSettingsAsync();
+            if (!afterRestart.ShowDemoLogin)
+                throw new Exception("ShowDemoLogin was reset to false across startup seeding!");
+            afterRestart.ShowDemoLogin = prevShowDemo;
+            await BrandingService.SaveSettingsAsync(afterRestart);
+            Console.WriteLine("PASS (ShowDemoLogin & custom branding persist across restarts)");
+
             Console.WriteLine("==================================================================");
-            Console.WriteLine("ALL 16 VERIFICATION CHECKS PASSED PERFECTLY!");
+            Console.WriteLine("ALL 17 VERIFICATION CHECKS PASSED PERFECTLY!");
             Console.WriteLine("==================================================================");
         }
         catch (Exception ex)

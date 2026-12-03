@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -248,9 +248,11 @@ namespace RestaurantManager.Data
             }
             else
             {
-                // Align existing database theme with the Order Window terracotta & charcoal palette
+                // Migrate legacy placeholder branding only — never overwrite user-saved settings or ShowDemoLogin on restart
                 bool modified = false;
-                if (settings.BusinessNameLine1 != "Tamas Lounge")
+                if (string.IsNullOrWhiteSpace(settings.BusinessNameLine1) ||
+                    settings.BusinessNameLine1.Contains("RestaurantManager", StringComparison.OrdinalIgnoreCase) ||
+                    settings.BusinessNameLine1.Contains("Tama's Palace", StringComparison.OrdinalIgnoreCase))
                 {
                     settings.BusinessNameLine1 = "Tamas Lounge";
                     settings.BusinessNameLine2 = "Lounge & Bar";
@@ -259,28 +261,22 @@ namespace RestaurantManager.Data
                 }
                 if (string.IsNullOrWhiteSpace(settings.ReceiptHeader) ||
                     settings.ReceiptHeader.Contains("AIRPORT ROAD") ||
-                    settings.ReceiptHeader.Contains("Victoria Island") ||
-                    !settings.ReceiptHeader.Contains("153 Benin auchi road"))
+                    settings.ReceiptHeader.Contains("Victoria Island"))
                 {
                     settings.ReceiptHeader = "153 Benin auchi road eyaen quarters\nTEL: +234 813 216 7507";
                     modified = true;
                 }
-                if (settings.ShowDemoLogin)
-                {
-                    settings.ShowDemoLogin = false;
-                    modified = true;
-                }
-                if (settings.TrademarkText != "Built by imax Digital Fusion - 2348033697365")
+                if (string.IsNullOrWhiteSpace(settings.TrademarkText))
                 {
                     settings.TrademarkText = "Built by imax Digital Fusion - 2348033697365";
                     modified = true;
                 }
-                if (settings.TitleBarColor != "#ff5722")
+                if (string.IsNullOrWhiteSpace(settings.TitleBarColor))
                 {
                     settings.TitleBarColor = "#ff5722";
                     modified = true;
                 }
-                if (settings.Card1Color1 != "#ff5722" || settings.Card2Color1 != "#18181b" || settings.Card4Color1 != "#f59e0b")
+                if (string.IsNullOrWhiteSpace(settings.Card1Color1))
                 {
                     settings.Card1Color1 = "#ff5722";
                     settings.Card1Color2 = "#e64a19";

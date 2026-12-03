@@ -202,9 +202,12 @@ public partial class LoginWindow : Window
                     VerticalAlignment = VerticalAlignment.Center
                 });
 
+                var displayName = (user.Name ?? user.Email ?? "User")
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .FirstOrDefault() ?? "User";
                 var txt = new TextBlock
                 {
-                    Text = user.Name.Split(' ')[0], // First name e.g. Admin, Developer, Cashier
+                    Text = displayName, // First name e.g. Admin, Developer, Cashier
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#334155")),
