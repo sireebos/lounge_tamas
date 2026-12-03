@@ -1,16 +1,33 @@
 # Tamas Lounge — Restaurant & Bar POS Manager
 
-Windows Desktop point-of-sale, inventory management, waiter tracking, and reporting application for **Tamas Lounge** (WPF / .NET 8, v2.3.3).
+Windows Desktop point-of-sale, inventory management, waiter tracking, daily stock reconciliation, and reporting application for **Tamas Lounge** (WPF / .NET 8, v2.3.3).
+
+See also: **[Release & Deployment Guide (RELEASE_GUIDE.md)](./RELEASE_GUIDE.md)**
+
+---
+
+## About the Application
+
+- **Platform & UI:** Windows 10/11 (64-bit) desktop application built with **WPF (.NET 8.0)**, self-contained (`win-x64`) so client workstations do not need to install external .NET runtimes.
+- **Database & Crash Prevention:** **SQLite** via **Entity Framework Core 8** stored in `%APPDATA%\TamasLounge\restaurant.db` (user-writable, preserved across upgrades):
+  - **WAL Mode & Concurrency:** `SqlitePragmaInterceptor` enforces `journal_mode=WAL`, `busy_timeout=15000`, `synchronous=NORMAL`, and `foreign_keys=ON` on every connection.
+  - **Thread-Safe Context Isolation:** All services (`OrderService`, `InventoryService`, `UserService`, `InventoryReconciliationService`, `SyncService`, etc.) use per-operation `IDbContextFactory<RestaurantDbContext>` instances and atomic transactions (`BeginTransactionAsync` / `CommitAsync`).
+  - **Safe Deletes & Migrations:** Foreign-key references (`MenuItems`, `OrderItems`, `InventoryLogs`, `Categories`) are safely unlinked on delete, idempotent startup migrations heal legacy schemas/nulls, and online SQLite backups (`DatabaseRecoveryService`) preserve live integrity without locking.
+- **Role-Based Access & Security:**
+  - `BCrypt` password hashing (`BCrypt.Net-Next`).
+  - **Developer (`developer`):** Full system access, including developer-only update feed configuration and Quick Login toggle (`ShowDemoLogin`).
+  - **Administrator (`admin`):** POS, Dashboard, Inventory, Daily Stock, Reports, Waiters/Operators, Branding, and Software Updates (developer-only settings are hidden).
+  - **Staff / Cashier (`staff` / `cashier`):** Restricted strictly to POS Orders.
+- **Diagnostics & Signing:** Structured daily logs in `%APPDATA%\TamasLounge\Logs\` (`Serilog`), Inno Setup 6 Windows installer (`dist\TamasLounge_Setup_v2.3.3.exe`), and SHA-256 Authenticode code signing (`imax Digital Fusion`) with automatic workstation certificate trust registration.
 
 ---
 
 ## Features
-- **POS & Order Management** with payment settlement and thermal receipt printing
-- **Inventory & Daily Stock** tracking, stock adjustments, and inventory reconciliation
-- **Waiter & Operator Management** with role-based login (`BCrypt` password hashing)
-- **Reports & Analytics** including waiter reports, date-range exports, and Report Center
-- **SQLite Storage** (`Entity Framework Core`) with WAL concurrency, 15s busy timeout, pooled `IDbContextFactory` isolation, automatic database recovery, and `Serilog` logging
-- **Signed Installer & GitHub Auto-Updates** via Inno Setup 6 + SHA-256 Authenticode code signing and in-app GitHub Releases updater
+- **POS & Order Management** with multi-tab waiter isolation, payment settlement, and 80mm thermal receipt printing
+- **Inventory & Daily Stock** tracking, intake/wastage logging, CSV import/export, and end-of-day stock reconciliation
+- **Waiter & Operator Management** with role-based permissions
+- **Reports & Analytics** including Waiter Reports, Date-Range Exports, and End-of-Day Report Center
+- **GitHub Auto-Updates** with startup check, **File → Software Updates** / **Settings → Software Updates**, automatic pre-upgrade backup, and 1-click installer launch
 
 ---
 
@@ -18,20 +35,20 @@ Windows Desktop point-of-sale, inventory management, waiter tracking, and report
 
 ```text
 .
-├── Data/                     # EF Core SQLite context & menu seed data
+├── Data/                     # EF Core SQLite context, pragma interceptor & menu seed data
 ├── Models/                   # Domain models
 ├── Resources/                # Branding assets & product images
 ├── Services/                 # Business logic, sync, printing, recovery & GitHub update services
-├── Views/                    # WPF UI views & dialogs (Dashboard, Orders, Inventory, Reports, Daily Stock)
+├── Views/                    # WPF UI views & dialogs
 ├── certs/                    # Public Authenticode code-signing certificate (.cer)
 ├── scripts/                  # Release signing & workstation certificate trust scripts
 ├── RestaurantManager.csproj  # .NET 8 WPF project (v2.3.3)
-├── BuildInstaller.ps1        # Automated version sync, build, --verify suite, publish, sign & Inno packaging
+├── BuildInstaller.ps1        # Version sync, Release build, --verify suite, publish, sign & Inno packaging
 ├── BuildInstaller.bat        # One-click wrapper for BuildInstaller.ps1
 ├── default_restaurant.db     # Default initial SQLite database
 ├── installer.iss             # Inno Setup 6 installer script
 ├── version.json              # Fallback update manifest for GitHub Releases
-└── catalog.html              # Product catalog reference
+└── RELEASE_GUIDE.md          # Step-by-step release & GitHub deployment guide
 ```
 
 ---
@@ -39,23 +56,25 @@ Windows Desktop point-of-sale, inventory management, waiter tracking, and report
 ## Prerequisites
 - **Windows 10 / 11** (64-bit)
 - [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php) *(only required to build the setup installer `.exe`)*
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) *(required to build the setup installer `.exe`)*
 
 ---
 
-## Running in Development
+## Running & Testing in Development
 
 ```powershell
 dotnet restore
 dotnet run
 dotnet run -- --verify
+dotnet run -- --stress-test
 ```
+
+- `--verify` runs the 17-point headless verification suite (`[TEST 1]`–`[TEST 17]`).
+- `--stress-test` runs an isolated high-volume load test (300 inventory items, 300 menu items, 400+ orders, 24-worker concurrent storm, referenced deletes, reconciliation, and verified online backup) against a temporary database in `%TEMP%`.
 
 ---
 
-## Building the Signed Installer (`dist\TamasLounge_Setup_v2.3.3.exe`)
-
-Run the full automated pipeline (syncs version metadata, builds Release, runs the 15-point `--verify` suite, publishes self-contained `win-x64`, compiles the Inno Setup installer, and applies SHA-256 Authenticode signing with timestamping):
+## Building the Signed Installer
 
 ```bat
 BuildInstaller.bat
@@ -65,18 +84,7 @@ Output installers:
 - `dist\TamasLounge_Setup_v2.3.3.exe`
 - `dist\TamasLounge_Setup.exe`
 
-> **Updating the Version:** Update `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `RestaurantManager.csproj`. `BuildInstaller.ps1` automatically syncs `installer.iss` and `version.json` before compiling.
-
----
-
-## GitHub Releases & In-App Software Updates
-
-Tamas Lounge POS checks `https://api.github.com/repos/sireebos/lounge_tamas/releases/latest` (and falls back to `raw.githubusercontent.com/sireebos/lounge_tamas/main/version.json`) on startup and manually via **File → Software Updates** or **Settings → Software Updates**.
-
-1. Bump `<Version>` in `RestaurantManager.csproj` and run `BuildInstaller.bat`.
-2. Commit and push changes to GitHub (`main`), ensuring `sireebos/lounge_tamas` is **Public** (or clients won't be able to fetch updates without authentication).
-3. On GitHub, create a **Release** matching tag `v<Version>` (e.g., `v2.3.3`) and upload `dist\TamasLounge_Setup_v<Version>.exe` as a release asset.
-4. Client workstations click **Update Now** / **Download & Install Update** in the app; a backup of `%APPDATA%\TamasLounge\restaurant.db` is saved automatically before launching the installer cleanly.
+For complete step-by-step instructions to cut and publish a new GitHub release, see **[RELEASE_GUIDE.md](./RELEASE_GUIDE.md)**.
 
 ---
 
