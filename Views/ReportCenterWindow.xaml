@@ -79,7 +79,7 @@
                     <TextBlock Text="📊 End of Day &amp; Staff Report Center" FontSize="19" FontWeight="Bold" Foreground="White"/>
                     <TextBlock Text="Generate, reconcile and print End-of-Day, Waiter Remittance, and Cashier Balancing slips" FontSize="11" Foreground="#ffffffdd" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                         HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="Close_Click"/>
             </Grid>
         </Border>

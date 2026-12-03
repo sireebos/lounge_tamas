@@ -397,6 +397,8 @@ public partial class AdminSettingsView : UserControl
         bool isDev = App.CurrentUser?.HasRole("developer") == true;
         if (DeveloperUpdateConfigCard != null)
             DeveloperUpdateConfigCard.Visibility = isDev ? Visibility.Visible : Visibility.Collapsed;
+        if (ShowDemoLoginCard != null)
+            ShowDemoLoginCard.Visibility = isDev ? Visibility.Visible : Visibility.Collapsed;
 
         var configuredUrl = UpdateService.NormalizeConfiguredUpdateUrl(_settings?.UpdateCheckUrl);
         if (UpdateCheckUrlBox != null)
@@ -2071,7 +2073,9 @@ public partial class AdminSettingsView : UserControl
                 ReceiptHeader = ReceiptHeaderBox.Text.Trim(),
                 ReceiptFooter = ReceiptFooterBox.Text.Trim(),
                 PrintLogoOnReceipt = PrintLogoOnReceiptToggle.IsChecked == true,
-                ShowDemoLogin = ShowDemoLoginToggle.IsChecked == true,
+                ShowDemoLogin = App.CurrentUser?.HasRole("developer") == true
+                    ? (ShowDemoLoginToggle.IsChecked == true)
+                    : (_settings?.ShowDemoLogin ?? false),
                 TrademarkText = _settings?.TrademarkText ?? "Built by imax Digital Fusion - 2348033697365",
                 LoginButtonText = _settings?.LoginButtonText ?? "Sign In",
                 EmailLabel = _settings?.EmailLabel ?? "EMAIL",

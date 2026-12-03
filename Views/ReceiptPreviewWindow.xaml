@@ -34,7 +34,7 @@
         <!-- Action Buttons -->
         <Border Grid.Row="2" Background="White" Padding="16,12" BorderBrush="#ecece8" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Close" Padding="20,10" FontSize="13" Margin="0,0,10,0"
+                <Button Content="Close" Padding="20,10" FontSize="13" FontWeight="Bold" Margin="0,0,10,0"
                         Background="#faf8f5" Foreground="#18181b" BorderBrush="#e4e4e7" BorderThickness="1" Cursor="Hand"
                         Click="Close_Click">
                     <Button.Template>

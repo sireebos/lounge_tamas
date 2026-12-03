@@ -409,8 +409,8 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Quick Login Toggle -->
-                            <Border Background="#f8fafc" CornerRadius="14" Padding="18,14" BorderBrush="#e2e8f0" BorderThickness="1">
+                            <!-- Quick Login Toggle (Developer-only: hidden from admin) -->
+                            <Border x:Name="ShowDemoLoginCard" Visibility="Collapsed" Background="#f8fafc" CornerRadius="14" Padding="18,14" BorderBrush="#e2e8f0" BorderThickness="1">
                                 <Grid>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Show Quick Login Accounts" FontSize="14" FontWeight="SemiBold" Foreground="#0f172a"/>
@@ -1355,7 +1355,7 @@
                                 <TextBlock Text="🔑 Change Password" FontSize="18" FontWeight="Bold" Foreground="White"/>
                                 <TextBlock x:Name="PwOverlayUserName" Text="" FontSize="11" Foreground="#ffffffaa" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                            <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="ClosePasswordOverlay_Click"/>
                         </Grid>
                     </Border>

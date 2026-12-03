@@ -568,7 +568,7 @@
                                 <TextBlock x:Name="DialogTitle" Text="Add New Item" FontSize="19" FontWeight="Bold" Foreground="White"/>
                                 <TextBlock Text="Fill in product details, pricing, and stock levels" FontSize="11" Foreground="#ffffffdd" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                            <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="CloseDialog_Click"/>
                         </Grid>
                     </Border>
@@ -778,7 +778,7 @@
                                 <TextBlock Text="➕ Restock &amp; Adjust Stock" FontSize="18" FontWeight="Bold" Foreground="White"/>
                                 <TextBlock x:Name="AdjustItemName" Text="" FontSize="12" Foreground="#ffffffdd" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                            <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="CloseAdjust_Click"/>
                         </Grid>
                     </Border>

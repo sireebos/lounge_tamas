@@ -48,8 +48,8 @@
 
             <!-- 1. HEADER -->
             <DockPanel Grid.Row="0" Margin="0,0,0,16" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <Button DockPanel.Dock="Right" Content="✕" Width="28" Height="28" Background="Transparent" 
-                        BorderThickness="0" Foreground="#94a3b8" FontSize="14" Cursor="Hand" Click="CancelBtn_Click"/>
+                <Button DockPanel.Dock="Right" Content="✕" Width="32" Height="32" Background="#f1f5f9"
+                        BorderThickness="1" BorderBrush="#cbd5e1" Foreground="#0f172a" FontSize="16" FontWeight="Bold" Cursor="Hand" Click="CancelBtn_Click"/>
                 <StackPanel>
                     <TextBlock Text="Payment Settlement" FontSize="20" FontWeight="Bold" Foreground="#0f172a"/>
                     <TextBlock x:Name="SubtitleText" Text="Table 1 • Assigned Waiter: Chidi Okafor" FontSize="12" Foreground="#64748b" Margin="0,3,0,0"/>

@@ -524,7 +524,7 @@
                                 <TextBlock x:Name="DetailTitle" Text="Order #001" FontSize="20" FontWeight="Bold" Foreground="White"/>
                                 <TextBlock x:Name="DetailSubtitle" Text="Created: ..." FontSize="11" Foreground="#ffffffaa" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                            <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="CloseOrderDetail_Click"/>
                         </Grid>
                     </Border>
@@ -649,7 +649,7 @@
                                 <TextBlock Text="💳 Payment" FontSize="20" FontWeight="Bold" Foreground="White"/>
                                 <TextBlock x:Name="PaymentSubtitle" Text="Select payment method" FontSize="11" Foreground="#ffffffdd" Margin="0,3,0,0"/>
                             </StackPanel>
-                            <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                            <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="ClosePayment_Click"/>
                         </Grid>
                     </Border>
@@ -796,8 +796,8 @@
 
                     <!-- Header -->
                     <DockPanel Grid.Row="0" Margin="0,0,0,16">
-                        <Button DockPanel.Dock="Right" Content="✕" Width="30" Height="30" Background="Transparent"
-                                BorderThickness="0" Foreground="#a1a1aa" FontSize="16" Cursor="Hand" Click="WaiterPromptCancel_Click"/>
+                        <Button DockPanel.Dock="Right" Content="✕" Width="32" Height="32" Background="#f1f5f9"
+                                BorderThickness="1" BorderBrush="#cbd5e1" Foreground="#0f172a" FontSize="16" FontWeight="Bold" Cursor="Hand" Click="WaiterPromptCancel_Click"/>
                         <StackPanel>
                             <TextBlock Text="Assign Roaming Waiter" FontSize="20" FontWeight="Bold" Foreground="#18181b"/>
                             <TextBlock Text="Select the waiter who collected this customer order" FontSize="12" Foreground="#71717a" Margin="0,2,0,0"/>

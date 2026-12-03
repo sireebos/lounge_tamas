@@ -55,7 +55,7 @@
                     <TextBlock x:Name="HeaderTitle" Text="📥 Export Report" FontSize="18" FontWeight="Bold" Foreground="White"/>
                     <TextBlock Text="Choose a date range to export" FontSize="11" Foreground="#ffffffaa" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Button Content="✕" Background="Transparent" BorderThickness="0" FontSize="16" Foreground="#ffffffcc"
+                <Button Content="✕" Width="32" Height="32" Background="#33ffffff" BorderThickness="0" FontSize="16" FontWeight="Bold" Foreground="#ffffff"
                         HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand" Click="Close_Click"/>
             </Grid>
         </Border>
